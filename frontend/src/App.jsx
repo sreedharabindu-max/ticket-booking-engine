@@ -11,6 +11,7 @@ import TicketModal from './components/TicketModal';
 import OrganizerPortal from './components/OrganizerPortal';
 import EventLedgerModal from './components/EventLedgerModal';
 import ConcurrencyTesterDrawer from './components/ConcurrencyTesterDrawer';
+import CountdownTimer from './components/CountdownTimer';
 
 const TOKEN_KEY = 'seatlock_token';
 const USER_KEY = 'seatlock_user';
@@ -57,11 +58,16 @@ export default function App() {
   const [testerOpen, setTesterOpen] = useState(false);
 
   const [holdingBusy, setHoldingBusy] = useState(false);
+  const [holdError, setHoldError] = useState('');
   const [busyAction, setBusyAction] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [confirmError, setConfirmError] = useState('');
   const [idempotencyProof, setIdempotencyProof] = useState(null);
   const [toast, setToast] = useState(null);
+
+  const liveSelectedEvent = selectedEvent
+    ? events.find((e) => e.id === selectedEvent.id) || selectedEvent
+    : null;
 
   const showToast = useCallback((text, tone = 'info') => {
     setToast({ text, tone });
@@ -154,12 +160,17 @@ export default function App() {
 
   async function handleHoldSeats(ev, seatsCount = 1, seatLabels = []) {
     if (!token) {
-      setAuthTab('login');
-      setView('auth');
-      showToast('Sign in or Create Account to lock seats for 120s');
+      const msg = 'Please sign in or Continue with Google to lock seats for 120 seconds.';
+      setHoldError(msg);
+      if (!selectedEvent) {
+        setAuthTab('login');
+        setView('auth');
+      }
+      showToast(msg, 'error');
       return;
     }
     setHoldingBusy(true);
+    setHoldError('');
     setConfirmError('');
     setIdempotencyProof(null);
     try {
@@ -178,7 +189,10 @@ export default function App() {
       showToast(`Locked ${seatsCount} seat(s) for 120 seconds (G1/G2)`);
       await refreshAll();
     } catch (err) {
-      showToast(err.message || 'Could not hold seats', 'error');
+      const msg = err.message || 'Could not hold seats';
+      setHoldError(msg);
+      showToast(msg, 'error');
+      await refreshAll();
     } finally {
       setHoldingBusy(false);
     }
@@ -404,14 +418,24 @@ export default function App() {
               type="button"
               className="hold-status-pill"
               onClick={() => {
-                if (user) setView('bookings');
-                else {
+                if (activeHolds.length > 0) {
+                  setConfirmError('');
+                  setIdempotencyProof(null);
+                  setActiveHoldModal({ ...activeHolds[0], idempotency_key: makeUuid() });
+                } else if (user) {
+                  setView('bookings');
+                } else {
                   setAuthTab('login');
                   setView('auth');
                 }
               }}
             >
               <span>Active Holds ({activeHolds.length})</span>
+              {activeHolds.length > 0 && (
+                <span className="mono" style={{ color: 'var(--amber)', fontWeight: 700 }}>
+                  • <CountdownTimer expiresAt={activeHolds[0].expires_at} onExpire={refreshAll} />
+                </span>
+              )}
               <span className="pulse-dot" />
             </button>
 
@@ -503,7 +527,10 @@ export default function App() {
           initialCity={citySeed}
           savedOnly={view === 'saved'}
           onToggleBookmark={toggleBookmark}
-          onOpenDetails={(ev) => setSelectedEvent(ev)}
+          onOpenDetails={(ev) => {
+            setHoldError('');
+            setSelectedEvent(ev);
+          }}
           onToggleWaitlist={handleToggleWaitlist}
           onOpenSavedTab={() => setView((v) => (v === 'saved' ? 'events' : 'saved'))}
         />
@@ -526,6 +553,7 @@ export default function App() {
           onCancelBooking={handleCancelBooking}
           onOpenTicket={(b) => setTicketModal(b)}
           onOpenTesterDrawer={() => setTesterOpen(true)}
+          onRefresh={refreshAll}
         />
       )}
 
@@ -540,15 +568,27 @@ export default function App() {
 
       {/* Modals & Concurrency Drawer */}
       <EventDetailsModal
-        event={selectedEvent}
-        isWaitlisted={selectedEvent ? waitlistIds.includes(selectedEvent.id) : false}
+        event={liveSelectedEvent}
+        isWaitlisted={liveSelectedEvent ? waitlistIds.includes(liveSelectedEvent.id) : false}
+        isAuthenticated={Boolean(token)}
+        holdError={holdError}
         holdingBusy={holdingBusy}
-        onClose={() => setSelectedEvent(null)}
+        onClose={() => {
+          setHoldError('');
+          setSelectedEvent(null);
+        }}
         onHoldSeats={handleHoldSeats}
         onToggleWaitlist={handleToggleWaitlist}
         onOpenLedger={(ev) => {
+          setHoldError('');
           setSelectedEvent(null);
           setLedgerEvent(ev);
+        }}
+        onRequireAuth={() => {
+          setHoldError('');
+          setSelectedEvent(null);
+          setAuthTab('login');
+          setView('auth');
         }}
       />
 
@@ -561,10 +601,24 @@ export default function App() {
         onSimulateRetry={handleSimulateRetry}
         onCancel={handleCancelHold}
         onExtend={handleExtendHold}
+        onExpire={refreshAll}
         onDismiss={() => setActiveHoldModal(null)}
       />
 
-      <TicketModal booking={ticketModal} user={user} onClose={() => setTicketModal(null)} />
+      <TicketModal
+        booking={ticketModal}
+        user={user}
+        cancelling={busyId === ticketModal?.id}
+        onClose={() => setTicketModal(null)}
+        onOpenMyBookings={() => {
+          setTicketModal(null);
+          setView('bookings');
+        }}
+        onCancelBooking={async (id) => {
+          await handleCancelBooking(id);
+          setTicketModal(null);
+        }}
+      />
       <EventLedgerModal event={ledgerEvent} onClose={() => setLedgerEvent(null)} />
 
       <ConcurrencyTesterDrawer

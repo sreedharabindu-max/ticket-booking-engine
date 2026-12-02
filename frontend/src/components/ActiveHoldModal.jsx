@@ -1,6 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, RefreshCw, ShieldCheck, Tag, X } from './Icons';
+import { CheckCircle2, CreditCard, QrCode, RefreshCw, ShieldCheck, Tag, X, Zap } from './Icons';
 import CountdownTimer from './CountdownTimer';
+
+const PAYMENT_METHODS = [
+  { id: 'instant', label: 'Instant Lock', icon: Zap },
+  { id: 'upi', label: 'UPI / QR', icon: QrCode },
+  { id: 'card', label: 'Card', icon: CreditCard },
+];
 
 export default function ActiveHoldModal({
   hold,
@@ -8,12 +14,14 @@ export default function ActiveHoldModal({
   onSimulateRetry,
   onCancel,
   onExtend,
+  onExpire,
   onDismiss,
   busyAction,
   confirmError,
   idempotencyProof,
 }) {
   const [secondsLeft, setSecondsLeft] = useState(120);
+  const [paymentMethod, setPaymentMethod] = useState('upi');
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState('');
   const [promoMsg, setPromoMsg] = useState('');
@@ -59,17 +67,22 @@ export default function ActiveHoldModal({
       <div
         className="modal-card"
         style={{
-          maxWidth: 460,
+          maxWidth: 480,
           background: 'linear-gradient(160deg, rgba(16, 26, 44, 0.96), rgba(9, 13, 22, 0.98))',
-          borderColor: 'rgba(16, 185, 129, 0.45)',
+          borderColor: isExpired ? 'rgba(239, 68, 68, 0.5)' : 'rgba(16, 185, 129, 0.45)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <span
             className="display-font"
-            style={{ color: 'var(--emerald-bright)', fontWeight: 700, fontSize: '1.05rem', letterSpacing: '0.08em' }}
+            style={{
+              color: isExpired ? '#f87171' : 'var(--emerald-bright)',
+              fontWeight: 700,
+              fontSize: '1.05rem',
+              letterSpacing: '0.08em',
+            }}
           >
-            ACTIVE HOLD
+            {isExpired ? 'HOLD EXPIRED (00:00)' : 'ACTIVE HOLD CHECKOUT'}
           </span>
           <button type="button" className="icon-btn" onClick={onDismiss} aria-label="Dismiss modal">
             <X size={16} />
@@ -77,16 +90,16 @@ export default function ActiveHoldModal({
         </div>
 
         {/* Live 120s MM:SS Countdown Ring (G2) */}
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <div style={{ position: 'relative', width: 108, height: 108, margin: '0 auto 12px' }}>
-            <svg width="108" height="108" style={{ transform: 'rotate(-90deg)' }}>
-              <circle cx="54" cy="54" r={radius} fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="7" />
+        <div style={{ textAlign: 'center', marginBottom: 14 }}>
+          <div style={{ position: 'relative', width: 104, height: 104, margin: '0 auto 10px' }}>
+            <svg width="104" height="104" style={{ transform: 'rotate(-90deg)' }}>
+              <circle cx="52" cy="52" r={radius} fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="7" />
               <circle
-                cx="54"
-                cy="54"
+                cx="52"
+                cy="52"
                 r={radius}
                 fill="none"
-                stroke={secondsLeft < 25 ? '#ef4444' : '#10b981'}
+                stroke={isExpired ? '#ef4444' : secondsLeft < 25 ? '#f59e0b' : '#10b981'}
                 strokeWidth="7"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -102,15 +115,20 @@ export default function ActiveHoldModal({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '1.35rem',
+                fontSize: '1.3rem',
                 fontWeight: 800,
+                color: isExpired ? '#f87171' : 'var(--text)',
               }}
             >
-              <CountdownTimer expiresAt={hold.expires_at} onTick={setSecondsLeft} />
+              <CountdownTimer
+                expiresAt={hold.expires_at}
+                onTick={setSecondsLeft}
+                onExpire={onExpire}
+              />
             </div>
           </div>
 
-          {!isExpired && onExtend && (
+          {!isExpired && onExtend ? (
             <button
               type="button"
               className="chip-pill active"
@@ -121,10 +139,14 @@ export default function ActiveHoldModal({
               <RefreshCw size={12} style={{ verticalAlign: '-2px', marginRight: 5 }} />
               {busyAction === 'extend' ? 'Extending...' : '+ 60s Extend Hold'}
             </button>
-          )}
+          ) : isExpired ? (
+            <div style={{ fontSize: '0.78rem', color: '#fca5a5', fontWeight: 600 }}>
+              120s hold expired — seats returned cleanly to public availability.
+            </div>
+          ) : null}
         </div>
 
-        {/* Selected Seats & Event Details */}
+        {/* Event & Seat Count Summary */}
         <div
           style={{
             padding: '10px 14px',
@@ -137,14 +159,51 @@ export default function ActiveHoldModal({
         >
           <div style={{ fontWeight: 700 }}>{hold.event_name || `Event #${hold.event_id}`}</div>
           <div style={{ color: 'var(--cyan-bright)', marginTop: 2 }}>
-            Selected Seats:{' '}
+            {seats} Seat{seats > 1 ? 's' : ''} Locked
             {Array.isArray(hold.seat_labels) && hold.seat_labels.length > 0
-              ? hold.seat_labels.join(', ')
-              : `${seats} Reserved Seat${seats > 1 ? 's' : ''}`}
+              ? ` (${hold.seat_labels.join(', ')})`
+              : ''}
           </div>
         </div>
 
-        {/* Promo Input */}
+        {/* Payment Method Selector */}
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-soft)', marginBottom: 6 }}>
+            Payment Method
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+            {PAYMENT_METHODS.map((pm) => {
+              const Icon = pm.icon;
+              const active = paymentMethod === pm.id;
+              return (
+                <button
+                  key={pm.id}
+                  type="button"
+                  onClick={() => setPaymentMethod(pm.id)}
+                  style={{
+                    padding: '9px 6px',
+                    borderRadius: 11,
+                    border: active ? '1px solid var(--emerald)' : '1px solid var(--border)',
+                    background: active ? 'rgba(16, 185, 129, 0.16)' : 'rgba(9, 13, 22, 0.72)',
+                    color: active ? 'var(--emerald-bright)' : 'var(--text-soft)',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 5,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Icon size={15} />
+                  <span>{pm.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Promo Code Input */}
         <form onSubmit={handleApplyPromo} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
           <div style={{ position: 'relative', flex: 1 }}>
             <Tag
@@ -173,29 +232,29 @@ export default function ActiveHoldModal({
         {/* Itemized Checkout Summary */}
         <div
           style={{
-            padding: 14,
+            padding: 12,
             borderRadius: 14,
             background: 'rgba(9, 13, 22, 0.75)',
             border: '1px solid var(--border)',
-            marginBottom: 12,
-            fontSize: '0.84rem',
+            marginBottom: 10,
+            fontSize: '0.83rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: 'var(--text-soft)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, color: 'var(--text-soft)' }}>
             <span>
-              {seats}x Ticket{seats > 1 ? 's' : ''} ({unitPrice > 0 ? `₹${unitPrice}` : 'Free'})
+              Unit Price ({unitPrice > 0 ? `₹${unitPrice.toLocaleString('en-IN')}` : 'Free'}) × {seats}
             </span>
             <span className="mono">{subtotal > 0 ? `₹${subtotal.toLocaleString('en-IN')}` : 'Free'}</span>
           </div>
           {bookingFee > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: 'var(--text-muted)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, color: 'var(--text-muted)' }}>
               <span>Booking & Platform Fee</span>
               <span className="mono">₹{bookingFee}</span>
             </div>
           )}
           {discount > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: 'var(--emerald-bright)' }}>
-              <span>Promo Code ({appliedPromo} applied)</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, color: 'var(--emerald-bright)' }}>
+              <span>Promo ({appliedPromo})</span>
               <span className="mono">-₹{discount.toLocaleString('en-IN')}</span>
             </div>
           )}
@@ -203,13 +262,13 @@ export default function ActiveHoldModal({
             style={{
               display: 'flex',
               justifyContent: 'space-between',
-              paddingTop: 8,
+              paddingTop: 7,
               borderTop: '1px solid var(--border)',
               fontWeight: 800,
-              fontSize: '1rem',
+              fontSize: '0.98rem',
             }}
           >
-            <span>Total</span>
+            <span>Total Payable ({paymentMethod.toUpperCase()})</span>
             <span className="mono" style={{ color: 'var(--emerald-bright)' }}>
               {totalPayable > 0 ? `₹${totalPayable.toLocaleString('en-IN')}` : 'Free'}
             </span>
@@ -220,13 +279,13 @@ export default function ActiveHoldModal({
         <div
           className="mono"
           style={{
-            padding: '8px 10px',
+            padding: '7px 10px',
             borderRadius: 10,
             background: 'rgba(6, 182, 212, 0.08)',
             border: '1px solid rgba(6, 182, 212, 0.25)',
-            fontSize: '0.7rem',
+            fontSize: '0.68rem',
             color: 'var(--text-muted)',
-            marginBottom: 12,
+            marginBottom: 10,
             wordBreak: 'break-all',
           }}
         >
@@ -237,8 +296,8 @@ export default function ActiveHoldModal({
         {idempotencyProof && (
           <div
             style={{
-              marginBottom: 12,
-              padding: '10px 12px',
+              marginBottom: 10,
+              padding: '9px 12px',
               borderRadius: 12,
               background: 'var(--emerald-soft)',
               border: '1px solid rgba(16, 185, 129, 0.45)',
@@ -258,8 +317,9 @@ export default function ActiveHoldModal({
 
         {confirmError && (
           <div
+            role="alert"
             style={{
-              marginBottom: 12,
+              marginBottom: 10,
               padding: '9px 12px',
               borderRadius: 10,
               background: 'var(--danger-soft)',
@@ -272,7 +332,7 @@ export default function ActiveHoldModal({
           </div>
         )}
 
-        {/* Primary Confirm + Simulate Network Retry + Release */}
+        {/* Primary Pay & Confirm + Simulate Network Retry + Release */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button
             type="button"
@@ -281,7 +341,13 @@ export default function ActiveHoldModal({
             onClick={() => onConfirm(hold, idempotencyKey)}
           >
             <CheckCircle2 size={16} />
-            {busyAction === 'confirm' ? 'Confirming Atomic Booking...' : 'Confirm Booking'}
+            {busyAction === 'confirm'
+              ? 'Processing Payment...'
+              : isExpired
+              ? 'Hold Expired — Re-Lock Seats'
+              : totalPayable > 0
+              ? `Pay & Confirm Booking (₹${totalPayable.toLocaleString('en-IN')})`
+              : 'Pay & Confirm Booking (Free)'}
           </button>
 
           <button

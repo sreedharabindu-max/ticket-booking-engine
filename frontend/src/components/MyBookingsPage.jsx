@@ -13,6 +13,7 @@ export default function MyBookingsPage({
   onCancelBooking,
   onOpenTicket,
   onOpenTesterDrawer,
+  onRefresh,
   busyId,
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -121,7 +122,7 @@ export default function MyBookingsPage({
                     Hold ID: <span className="mono">{String(hold.id).slice(0, 12)}</span> • {hold.seats_count} seat(s) •
                     Time Left:{' '}
                     <span className="mono" style={{ color: 'var(--amber)', fontWeight: 800 }}>
-                      <CountdownTimer expiresAt={hold.expires_at} />
+                      <CountdownTimer expiresAt={hold.expires_at} onExpire={onRefresh} />
                     </span>
                   </div>
                 </div>

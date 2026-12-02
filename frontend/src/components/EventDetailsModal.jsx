@@ -7,10 +7,13 @@ const SEATS_PER_ROW = 16;
 export default function EventDetailsModal({
   event,
   isWaitlisted,
+  isAuthenticated,
+  holdError,
   onClose,
   onHoldSeats,
   onToggleWaitlist,
   onOpenLedger,
+  onRequireAuth,
   holdingBusy,
 }) {
   const [selectedCodes, setSelectedCodes] = useState([]);
@@ -238,6 +241,34 @@ export default function EventDetailsModal({
               </span>
             </div>
 
+            {holdError && (
+              <div
+                role="alert"
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: 'var(--danger-soft)',
+                  border: '1px solid rgba(239, 68, 68, 0.45)',
+                  color: '#fca5a5',
+                  fontSize: '0.8rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <span>{holdError}</span>
+                {!isAuthenticated && onRequireAuth && (
+                  <button
+                    type="button"
+                    className="btn btn-aurora btn-sm"
+                    onClick={onRequireAuth}
+                  >
+                    Sign In / Continue with Google
+                  </button>
+                )}
+              </div>
+            )}
+
             {available > 0 ? (
               <button
                 type="button"
@@ -248,7 +279,7 @@ export default function EventDetailsModal({
                 <Lock size={15} />
                 {holdingBusy
                   ? 'Acquiring G1 Row Lock...'
-                  : `Lock ${effectiveCount} Seat${effectiveCount > 1 ? 's' : ''} (120s)`}
+                  : `Lock Seats (120s) • ${effectiveCount} Seat${effectiveCount > 1 ? 's' : ''}`}
               </button>
             ) : (
               <button

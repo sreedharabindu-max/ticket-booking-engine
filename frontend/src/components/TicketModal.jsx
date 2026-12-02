@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, Printer, X } from './Icons';
+import { Check, Copy, Printer, Ticket, X } from './Icons';
 
 function ScannableQrSvg({ seed }) {
   const cells = useMemo(() => {
@@ -44,7 +44,14 @@ function ScannableQrSvg({ seed }) {
   );
 }
 
-export default function TicketModal({ booking, user, onClose }) {
+export default function TicketModal({
+  booking,
+  user,
+  onClose,
+  onOpenMyBookings,
+  onCancelBooking,
+  cancelling = false,
+}) {
   const [savedToast, setSavedToast] = useState(false);
 
   if (!booking) return null;
@@ -77,17 +84,17 @@ export default function TicketModal({ booking, user, onClose }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-card" style={{ maxWidth: 500 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h3 className="display-font" style={{ margin: 0, fontSize: '1.2rem' }}>
-            E-Ticket Pass
+            QR E-Ticket Pass
           </h3>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
             <X size={16} />
           </button>
         </div>
 
-        {/* Boarding-Pass Style E-Ticket (Matching Screenshot 4) */}
+        {/* Boarding-Pass Style E-Ticket */}
         <div className="boarding-pass">
           <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: 18, alignItems: 'center' }}>
             <ScannableQrSvg seed={booking.id} />
@@ -136,7 +143,7 @@ export default function TicketModal({ booking, user, onClose }) {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
           <button type="button" className="btn btn-emerald-solid" onClick={() => window.print()}>
             <Printer size={15} /> Print E-Ticket
           </button>
@@ -144,6 +151,24 @@ export default function TicketModal({ booking, user, onClose }) {
             {savedToast ? <Check size={15} /> : <Copy size={15} />}
             {savedToast ? 'Pass Saved!' : 'Save Pass'}
           </button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+          {onOpenMyBookings && (
+            <button type="button" className="btn btn-glass btn-sm" onClick={onOpenMyBookings}>
+              <Ticket size={14} /> Open My Bookings
+            </button>
+          )}
+          {onCancelBooking && (
+            <button
+              type="button"
+              className="btn btn-danger-glass btn-sm"
+              disabled={cancelling}
+              onClick={() => onCancelBooking(booking.id)}
+            >
+              {cancelling ? 'Cancelling...' : 'Cancel Booking'}
+            </button>
+          )}
         </div>
       </div>
     </div>
