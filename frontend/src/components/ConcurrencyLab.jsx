@@ -219,13 +219,13 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
 
   return (
     <div className="stack">
-      <div className="dark-panel">
+      <div className="bento-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
-          <h2 className="serif" style={{ margin: 0 }}>Platform Telemetry &amp; Concurrency Lab</h2>
+          <h2 style={{ margin: 0 }}>Platform Telemetry &amp; Stress Lab</h2>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               type="button"
-              className="btn btn-pink"
+              className="btn btn-cobalt"
               onClick={handleSeedDemoEvents}
               disabled={seeding}
             >
@@ -233,7 +233,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
             </button>
             <button
               type="button"
-              className="btn btn-dark"
+              className="btn btn-outline"
               onClick={loadAnalytics}
               disabled={loadingAnalytics}
             >
@@ -244,28 +244,28 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
 
         {analytics && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.75rem' }}>
-            <div className="kpi-dark-card">
-              <div className="kpi-dark-num">{analytics.total_users}</div>
+            <div style={{ background: 'var(--surface-alt)', padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)' }}>
+              <div className="display-font" style={{ fontSize: '1.35rem', fontWeight: 700 }}>{analytics.total_users}</div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Registered Users</div>
             </div>
-            <div className="kpi-dark-card">
-              <div className="kpi-dark-num">{analytics.total_events}</div>
+            <div style={{ background: 'var(--surface-alt)', padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)' }}>
+              <div className="display-font" style={{ fontSize: '1.35rem', fontWeight: 700 }}>{analytics.total_events}</div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Total Events</div>
             </div>
-            <div className="kpi-dark-card">
-              <div className="kpi-dark-num" style={{ color: 'var(--pink)' }}>{utilizationPct}%</div>
+            <div style={{ background: 'var(--surface-alt)', padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)' }}>
+              <div className="display-font" style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--cobalt)' }}>{utilizationPct}%</div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Seat Utilization</div>
             </div>
-            <div className="kpi-dark-card">
-              <div className="kpi-dark-num" style={{ color: 'var(--amber)' }}>{analytics.expired_holds}</div>
+            <div style={{ background: 'var(--surface-alt)', padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)' }}>
+              <div className="display-font" style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--amber)' }}>{analytics.expired_holds}</div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Auto-Expired</div>
             </div>
-            <div className="kpi-dark-card">
-              <div className="kpi-dark-num">{analytics.waiting_users}</div>
+            <div style={{ background: 'var(--surface-alt)', padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)' }}>
+              <div className="display-font" style={{ fontSize: '1.35rem', fontWeight: 700 }}>{analytics.waiting_users}</div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Waitlisted</div>
             </div>
-            <div className="kpi-dark-card">
-              <div className="kpi-dark-num" style={{ color: 'var(--green)' }}>{analytics.sse_clients}</div>
+            <div style={{ background: 'var(--surface-alt)', padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)' }}>
+              <div className="display-font" style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--emerald)' }}>{analytics.sse_clients}</div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>SSE Streams</div>
             </div>
           </div>
@@ -273,7 +273,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
       </div>
 
       <div className="lab-grid">
-        <div className="dark-panel">
+        <div className="bento-card">
           <h3 style={{ marginTop: 0 }}>G1: Concurrent Seat Race Simulator</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
             Creates a fresh event and fires parallel 1-seat hold requests simultaneously using{' '}
@@ -307,7 +307,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
 
           <button
             type="button"
-            className="btn btn-pink btn-full"
+            className="btn btn-cobalt btn-full"
             disabled={runningRace}
             onClick={runRaceSimulation}
           >
@@ -319,7 +319,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
               {raceResult.holdIds?.length > 0 && !raceResult.cleanedUp && (
                 <button
                   type="button"
-                  className="btn btn-danger-outline btn-full"
+                  className="btn btn-danger-soft btn-full"
                   style={{ marginBottom: '0.75rem' }}
                   disabled={cleaningUp}
                   onClick={cleanupLabHolds}
@@ -330,27 +330,21 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
                 </button>
               )}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.6rem', marginBottom: '0.75rem' }}>
-                <div className="kpi-dark-card" style={{ padding: '0.55rem', textAlign: 'center' }}>
-                  <div style={{ fontWeight: 800, color: 'var(--green)' }}>
-                    {raceResult.heldCount}
-                  </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Succeeded (201)</div>
+                <div style={{ background: 'var(--emerald-soft)', padding: '0.55rem', borderRadius: '8px', textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, color: 'var(--emerald)' }}>{raceResult.heldCount}</div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--emerald)' }}>Succeeded (201)</div>
                 </div>
-                <div className="kpi-dark-card" style={{ padding: '0.55rem', textAlign: 'center' }}>
-                  <div style={{ fontWeight: 800, color: 'var(--danger)' }}>
-                    {raceResult.conflictCount}
-                  </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Blocked (409)</div>
+                <div style={{ background: 'var(--danger-soft)', padding: '0.55rem', borderRadius: '8px', textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, color: 'var(--danger)' }}>{raceResult.conflictCount}</div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--danger)' }}>Blocked (409)</div>
                 </div>
-                <div className="kpi-dark-card" style={{ padding: '0.55rem', textAlign: 'center' }}>
+                <div style={{ background: 'var(--surface-alt)', padding: '0.55rem', borderRadius: '8px', textAlign: 'center', border: '1px solid var(--border)' }}>
                   <div style={{ fontWeight: 800 }}>{raceResult.availableSeats}</div>
                   <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Available Left</div>
                 </div>
-                <div className="kpi-dark-card" style={{ padding: '0.55rem', textAlign: 'center' }}>
-                  <div style={{ fontWeight: 800, color: 'var(--green)' }}>
-                    {raceResult.reconciled ? 'EXACT' : 'ERR'}
-                  </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>G5 Book Check</div>
+                <div style={{ background: 'var(--cobalt-soft)', padding: '0.55rem', borderRadius: '8px', textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, color: 'var(--cobalt)' }}>{raceResult.reconciled ? 'EXACT' : 'ERR'}</div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--cobalt)' }}>G5 Book Check</div>
                 </div>
               </div>
 
@@ -371,8 +365,8 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
                         <td>{r.status}</td>
                         <td>
                           <span
-                            className={`badge ${
-                              r.status === 201 ? 'badge-confirmed' : 'badge-soldout'
+                            className={`tag-pill ${
+                              r.status === 201 ? 'tag-emerald' : 'tag-danger'
                             }`}
                           >
                             {r.outcome}
@@ -389,7 +383,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
         </div>
 
         <div className="stack" style={{ gap: '1rem' }}>
-          <div className="dark-panel">
+          <div className="bento-card">
             <h3 style={{ marginTop: 0 }}>G3: Double-Click Idempotency Test</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
               Holds 1 seat, generates one <code>idempotency_key</code>, and fires 2 simultaneous{' '}
@@ -398,7 +392,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
 
             <button
               type="button"
-              className="btn btn-success btn-full"
+              className="btn btn-emerald btn-full"
               disabled={runningIdem}
               onClick={runIdempotencySimulation}
             >
@@ -419,7 +413,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
                   </div>
                 </div>
                 <div>
-                  <span className={`badge ${idemResult.identical ? 'badge-confirmed' : 'badge-soldout'}`}>
+                  <span className={`tag-pill ${idemResult.identical ? 'tag-emerald' : 'tag-danger'}`}>
                     {idemResult.identical
                       ? 'PASS: Identical Booking Returned (1 DB Row)'
                       : 'MISMATCH'}
@@ -429,7 +423,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
             )}
           </div>
 
-          <div className="dark-panel">
+          <div className="bento-card">
             <h3 style={{ marginTop: 0 }}>Gate Check-In Pass Verifier</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
               Verify any Booking ID against PostgreSQL before entry.
@@ -461,7 +455,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
                   style={{ flex: 1 }}
                   required
                 />
-                <button type="submit" className="btn btn-pink" disabled={verifying}>
+                <button type="submit" className="btn btn-cobalt" disabled={verifying}>
                   {verifying ? 'Checking...' : 'Verify'}
                 </button>
               </div>
@@ -472,8 +466,8 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
                 {verifyResult.ok ? (
                   <div>
                     <span
-                      className={`badge ${
-                        verifyResult.valid ? 'badge-confirmed' : 'badge-soldout'
+                      className={`tag-pill ${
+                        verifyResult.valid ? 'tag-emerald' : 'tag-danger'
                       }`}
                     >
                       {verifyResult.valid ? 'VALID ENTRY PASS' : 'CANCELLED / INVALID'}

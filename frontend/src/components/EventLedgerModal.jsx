@@ -36,7 +36,7 @@ export default function EventLedgerModal({ event, onClose }) {
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <button
               type="button"
-              className="btn btn-dark"
+              className="btn btn-outline"
               style={{ padding: '0.35rem 0.65rem' }}
               onClick={loadLedger}
             >
@@ -44,7 +44,7 @@ export default function EventLedgerModal({ event, onClose }) {
             </button>
             <button
               type="button"
-              className="btn btn-dark"
+              className="btn btn-outline"
               style={{ padding: '0.35rem 0.65rem' }}
               onClick={onClose}
             >
@@ -61,28 +61,28 @@ export default function EventLedgerModal({ event, onClose }) {
           </div>
         ) : ledger ? (
           <div className="stack" style={{ gap: '1rem' }}>
-            <div className="kpi-grid-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 0 }}>
-              <div className="kpi-dark-card" style={{ padding: '0.65rem', textAlign: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.6rem' }}>
+              <div style={{ background: 'var(--surface-alt)', padding: '0.65rem', borderRadius: '8px', textAlign: 'center', border: '1px solid var(--border)' }}>
                 <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{ledger.event.total_capacity}</div>
                 <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Total Capacity</div>
               </div>
-              <div className="kpi-dark-card" style={{ padding: '0.65rem', textAlign: 'center' }}>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--green)' }}>
+              <div style={{ background: 'var(--emerald-soft)', padding: '0.65rem', borderRadius: '8px', textAlign: 'center' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--emerald)' }}>
                   {ledger.event.available_seats}
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Available</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--emerald)' }}>Available</div>
               </div>
-              <div className="kpi-dark-card" style={{ padding: '0.65rem', textAlign: 'center' }}>
+              <div style={{ background: 'var(--amber-soft)', padding: '0.65rem', borderRadius: '8px', textAlign: 'center' }}>
                 <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--amber)' }}>
                   {ledger.event.active_holds}
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Active Holds</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--amber)' }}>Active Holds</div>
               </div>
-              <div className="kpi-dark-card" style={{ padding: '0.65rem', textAlign: 'center' }}>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--pink)' }}>
+              <div style={{ background: 'var(--cobalt-soft)', padding: '0.65rem', borderRadius: '8px', textAlign: 'center' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--cobalt)' }}>
                   {ledger.event.confirmed_bookings}
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Confirmed</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--cobalt)' }}>Confirmed</div>
               </div>
             </div>
 
@@ -92,8 +92,8 @@ export default function EventLedgerModal({ event, onClose }) {
               {ledger.event.confirmed_bookings} ={' '}
               <strong>{ledger.event.total_capacity}</strong>{' '}
               <span
-                className={`badge ${
-                  ledger.event.is_reconciled ? 'badge-confirmed' : 'badge-soldout'
+                className={`tag-pill ${
+                  ledger.event.is_reconciled ? 'tag-emerald' : 'tag-danger'
                 }`}
                 style={{ marginLeft: '0.4rem' }}
               >
@@ -127,7 +127,7 @@ export default function EventLedgerModal({ event, onClose }) {
                           <strong>{item.kind}</strong>
                         </td>
                         <td>
-                          <span className={`badge badge-${item.status.toLowerCase()}`}>
+                          <span className="tag-pill tag-cobalt">
                             {item.status}
                           </span>
                         </td>

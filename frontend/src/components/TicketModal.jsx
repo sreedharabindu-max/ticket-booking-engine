@@ -32,7 +32,7 @@ export default function TicketModal({ booking, user, onClose, onCopyId }) {
           <h3>Digital Event Pass</h3>
           <button
             type="button"
-            className="btn btn-dark"
+            className="btn btn-outline"
             style={{ padding: '0.35rem 0.65rem' }}
             onClick={onClose}
           >
@@ -42,7 +42,7 @@ export default function TicketModal({ booking, user, onClose, onCopyId }) {
 
         <div className="ticket-pass">
           <div className="ticket-top">
-            <span className="badge badge-confirmed">CONFIRMED ENTRY PASS</span>
+            <span className="tag-pill tag-emerald">CONFIRMED ENTRY PASS</span>
             <h4>{booking.event_name}</h4>
             <div style={{ fontSize: '0.82rem', opacity: 0.82 }}>
               Holder: {user?.name || user?.email}
@@ -85,13 +85,13 @@ export default function TicketModal({ booking, user, onClose, onCopyId }) {
         <div style={{ display: 'flex', gap: '0.65rem' }}>
           <button
             type="button"
-            className="btn btn-dark"
+            className="btn btn-outline"
             style={{ flex: 1 }}
             onClick={() => onCopyId(booking.id)}
           >
             Copy Booking ID
           </button>
-          <button type="button" className="btn btn-pink" style={{ flex: 1 }} onClick={() => window.print()}>
+          <button type="button" className="btn btn-cobalt" style={{ flex: 1 }} onClick={() => window.print()}>
             Print Pass
           </button>
         </div>
