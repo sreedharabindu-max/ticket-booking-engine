@@ -7,6 +7,21 @@ const { addClient, removeClient, broadcastInventoryChange, getClientCount } = re
 
 const router = express.Router();
 
+function inferCategory(name = '', explicitCategory) {
+  const allowed = new Set(['Concerts', 'Workshops', 'College Events', 'Festivals', 'Sports']);
+  if (explicitCategory && allowed.has(explicitCategory)) {
+    return explicitCategory;
+  }
+  const lower = String(name).toLowerCase();
+  if (/(workshop|tech|hack|code|summit|bootcamp|seminar|ai|dev)/.test(lower)) return 'Workshops';
+  if (/(college|campus|uni|student|fest)/.test(lower) && !/festival/.test(lower)) {
+    return 'College Events';
+  }
+  if (/(festival|midnight|carnival|celebration|gala|fair)/.test(lower)) return 'Festivals';
+  if (/(sport|match|tournament|cricket|football|cup|marathon)/.test(lower)) return 'Sports';
+  return 'Concerts';
+}
+
 router.get('/analytics', async (req, res) => {
   try {
     const data = await pool.withResilientTransaction(async (client) => {
@@ -90,7 +105,7 @@ router.get('/stream', (req, res) => {
 });
 
 router.post('/', authenticateToken, async (req, res) => {
-  const { name, total_capacity } = req.body || {};
+  const { name, total_capacity, venue, event_date, category, description } = req.body || {};
 
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'Event name is required' });
@@ -101,16 +116,30 @@ router.post('/', authenticateToken, async (req, res) => {
     return res.status(400).json({ error: 'total_capacity must be a positive integer' });
   }
 
+  const cleanVenue =
+    typeof venue === 'string' && venue.trim() ? venue.trim().slice(0, 200) : 'Main Auditorium';
+  const cleanCategory = inferCategory(name, category);
+  const cleanDescription =
+    typeof description === 'string' ? description.trim().slice(0, 1000) : '';
+  let parsedDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  if (event_date) {
+    const candidate = new Date(event_date);
+    if (!Number.isNaN(candidate.getTime())) {
+      parsedDate = candidate;
+    }
+  }
+
   try {
     const { rows } = await pool.resilientQuery(
-      `INSERT INTO events (organizer_id, name, total_capacity, available_seats)
-       VALUES ($1, $2, $3, $3)
-       RETURNING id, organizer_id, name, total_capacity, available_seats, created_at`,
-      [req.user.id, name.trim(), capacity]
+      `INSERT INTO events (organizer_id, name, venue, event_date, category, description, total_capacity, available_seats)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+       RETURNING id, organizer_id, name, venue, event_date, category, description, total_capacity, available_seats, created_at`,
+      [req.user.id, name.trim(), cleanVenue, parsedDate.toISOString(), cleanCategory, cleanDescription, capacity]
     );
 
     const created = {
       ...rows[0],
+      organizer_name: req.user.name || req.user.email,
       active_holds: 0,
       confirmed_bookings: 0,
     };
@@ -132,7 +161,12 @@ router.get('/', async (req, res) => {
         SELECT
           e.id,
           e.organizer_id,
+          COALESCE(u.name, 'Organizer') AS organizer_name,
           e.name,
+          e.venue,
+          e.event_date,
+          e.category,
+          e.description,
           e.total_capacity,
           e.available_seats,
           e.created_at,
@@ -150,6 +184,7 @@ router.get('/', async (req, res) => {
               AND b.status = 'CONFIRMED'
           ), 0)::int AS confirmed_bookings
         FROM events e
+        LEFT JOIN users u ON u.id = e.organizer_id
         ORDER BY e.created_at DESC
       `);
 

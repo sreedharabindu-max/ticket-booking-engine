@@ -17,6 +17,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
   const [verifyId, setVerifyId] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState(null);
+  const [seeding, setSeeding] = useState(false);
 
   const loadAnalytics = async () => {
     setLoadingAnalytics(true);
@@ -173,6 +174,42 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
     }
   };
 
+  const handleSeedDemoEvents = async () => {
+    setSeeding(true);
+    try {
+      const samples = [
+        {
+          name: 'Neon Waves Live Concert',
+          venue: 'Skyline Arena, Bengaluru',
+          category: 'Concerts',
+          total_capacity: 40,
+          description: 'Acoustic & synthwave showcase with real-time row-locked ticketing.',
+        },
+        {
+          name: 'Distributed Systems Workshop',
+          venue: 'Innovation Hub, Hyderabad',
+          category: 'Workshops',
+          total_capacity: 25,
+          description: 'Hands-on PostgreSQL locks, idempotency, and high-concurrency lab.',
+        },
+        {
+          name: 'Champions Midnight Cup',
+          venue: 'National Stadium, Court A',
+          category: 'Sports',
+          total_capacity: 60,
+          description: 'Floodlit knockout finals with instant digital passbook entry.',
+        },
+      ];
+      await Promise.all(samples.map((ev) => api.createEvent(token, ev)));
+      notify('success', 'Created 3 sample events across Concerts, Workshops & Sports!');
+      await Promise.all([onRefresh(), loadAnalytics()]);
+    } catch (err) {
+      notify('error', `Failed to seed events: ${err.message}`);
+    } finally {
+      setSeeding(false);
+    }
+  };
+
   const utilizationPct =
     analytics && analytics.total_capacity > 0
       ? Math.round(
@@ -185,14 +222,24 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
       <div className="card">
         <div className="section-header" style={{ marginBottom: '0.65rem' }}>
           <h2>Platform Telemetry &amp; Concurrency Lab</h2>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={loadAnalytics}
-            disabled={loadingAnalytics}
-          >
-            {loadingAnalytics ? 'Refreshing...' : 'Refresh Stats'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-coral"
+              onClick={handleSeedDemoEvents}
+              disabled={seeding}
+            >
+              {seeding ? 'Creating...' : '+ Seed 3 Sample Events'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={loadAnalytics}
+              disabled={loadingAnalytics}
+            >
+              {loadingAnalytics ? 'Refreshing...' : 'Refresh Stats'}
+            </button>
+          </div>
         </div>
 
         {analytics && (

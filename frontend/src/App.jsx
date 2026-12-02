@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, API_URL } from './api';
 import AuthView from './components/AuthView';
 import EventsDashboard from './components/EventsDashboard';
+import CreateEventPage from './components/CreateEventPage';
 import ActiveHoldModal from './components/ActiveHoldModal';
 import MyBookingsPage from './components/MyBookingsPage';
 import ConcurrencyLab from './components/ConcurrencyLab';
@@ -10,6 +11,37 @@ import CountdownTimer from './components/CountdownTimer';
 const TOKEN_KEY = 'seatlock_token';
 const USER_KEY = 'seatlock_user';
 const THEME_KEY = 'seatlock_theme';
+const SAVED_KEY = 'seatlock_saved_events';
+const SOUND_KEY = 'seatlock_sound_alerts';
+
+function getInitials(nameOrEmail = 'U') {
+  const parts = String(nameOrEmail).trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return String(nameOrEmail).slice(0, 2).toUpperCase();
+}
+
+function playChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    [523.25, 659.25].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+      gain.gain.setValueAtTime(0.06, now + idx * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.08);
+      osc.stop(now + idx * 0.08 + 0.26);
+    });
+  } catch {
+    // ignore browser audio restriction
+  }
+}
 
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '');
@@ -23,7 +55,20 @@ export default function App() {
   });
 
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || 'light');
-  const [tab, setTab] = useState('events');
+  const [soundEnabled, setSoundEnabled] = useState(
+    () => localStorage.getItem(SOUND_KEY) !== 'false'
+  );
+  const [savedEventIds, setSavedEventIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(SAVED_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [tab, setTab] = useState('home');
+  const [activeCategory, setActiveCategory] = useState('All');
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [myHolds, setMyHolds] = useState([]);
@@ -35,7 +80,6 @@ export default function App() {
   const [sseConnected, setSseConnected] = useState(false);
   const [dbHealth, setDbHealth] = useState(null);
 
-  // Store one generated UUID idempotency_key per holdId so retries/double-clicks reuse the exact same key
   const idempotencyKeysRef = useRef({});
   const [, setIdempotencyMapVersion] = useState(0);
   const eventsInFlightRef = useRef(false);
@@ -45,6 +89,14 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(savedEventIds));
+  }, [savedEventIds]);
+
+  useEffect(() => {
+    localStorage.setItem(SOUND_KEY, String(soundEnabled));
+  }, [soundEnabled]);
 
   const getIdempotencyKey = useCallback((holdId) => {
     if (!idempotencyKeysRef.current[holdId]) {
@@ -66,6 +118,14 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 5000);
   }, []);
+
+  const handleToggleSave = useCallback((eventId) => {
+    setSavedEventIds((prev) => {
+      const exists = prev.includes(eventId);
+      notify('info', exists ? 'Removed from Saved events.' : 'Event saved! Find it under Saved.');
+      return exists ? prev.filter((id) => id !== eventId) : [...prev, eventId];
+    });
+  }, [notify]);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
@@ -154,7 +214,6 @@ export default function App() {
     return () => clearInterval(interval);
   }, [token, fetchEvents, fetchMyData]);
 
-  // Real-time Server-Sent Events stream for instant multi-tab inventory updates
   useEffect(() => {
     if (!token || typeof EventSource === 'undefined') {
       setSseConnected(false);
@@ -187,6 +246,7 @@ export default function App() {
     localStorage.setItem(USER_KEY, JSON.stringify(newUser));
     setToken(newToken);
     setUser(newUser);
+    setTab('home');
   };
 
   const handleHoldCreated = (hold, eventName) => {
@@ -201,6 +261,7 @@ export default function App() {
         hold_id: hold.id,
         idempotency_key: idempotencyKey,
       });
+      if (soundEnabled) playChime();
       notify('success', `Booking confirmed for ${booking.seats_count} seat(s)!`);
       setActiveHold(null);
       await refreshAll();
@@ -272,6 +333,7 @@ export default function App() {
         seats_count: item.desired_seats,
       });
       await api.leaveWaitlist(token, item.event_id, true).catch(() => {});
+      if (soundEnabled) playChime();
       notify('success', `Claimed ${hold.seats_count} waitlist seat(s) for "${item.event_name}"!`);
       handleHoldCreated(hold, item.event_name);
       await refreshAll();
@@ -286,6 +348,7 @@ export default function App() {
   );
   const activeHoldCount = activeHoldsList.length;
   const dockHold = !activeHold && activeHoldsList.length > 0 ? activeHoldsList[0] : null;
+  const displayName = user?.name || user?.email || 'User';
 
   return (
     <div className="app-shell">
@@ -295,21 +358,34 @@ export default function App() {
         <div className="bg-orb bg-orb-3" />
         <div className="bg-grid" />
       </div>
+
       <header className="navbar">
         <div className="navbar-inner">
-          <div className="brand">
-            <span className="brand-dot" />
-            <span>SeatLock</span>
+          <div className="brand-wrap" onClick={() => token && setTab('home')}>
+            <div className="brand-logo-box">SL</div>
+            <div>
+              <div className="brand-title">
+                Seat<span>Lock</span>
+              </div>
+              <div className="brand-subtitle">Lock Seats. Zero Oversell.</div>
+            </div>
           </div>
 
           {token && (
             <nav className="nav-tabs">
               <button
                 type="button"
-                className={`nav-tab ${tab === 'events' ? 'active' : ''}`}
-                onClick={() => setTab('events')}
+                className={`nav-tab ${tab === 'home' ? 'active' : ''}`}
+                onClick={() => setTab('home')}
               >
-                Events Dashboard
+                Home
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${tab === 'explore' ? 'active' : ''}`}
+                onClick={() => setTab('explore')}
+              >
+                Explore Events
               </button>
               <button
                 type="button"
@@ -326,10 +402,17 @@ export default function App() {
               </button>
               <button
                 type="button"
+                className={`nav-tab ${tab === 'create' ? 'active' : ''}`}
+                onClick={() => setTab('create')}
+              >
+                + Create Event
+              </button>
+              <button
+                type="button"
                 className={`nav-tab ${tab === 'lab' ? 'active' : ''}`}
                 onClick={() => setTab('lab')}
               >
-                Concurrency Lab
+                Lab
               </button>
             </nav>
           )}
@@ -349,20 +432,30 @@ export default function App() {
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ padding: '0.4rem 0.72rem', fontSize: '0.82rem' }}
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-              title="Toggle Light / Dark theme"
+              style={{ padding: '0.36rem 0.65rem', fontSize: '0.78rem' }}
+              onClick={() => setSoundEnabled((prev) => !prev)}
+              title="Toggle booking confirmation sound alerts"
             >
-              {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+              {soundEnabled ? 'Sound On' : 'Muted'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: '0.36rem 0.65rem', fontSize: '0.78rem' }}
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+            >
+              {theme === 'light' ? 'Dark' : 'Light'}
             </button>
             {token && (
               <>
-                <span className="user-pill">
-                  <strong>{user?.name || user?.email}</strong>
+                <span className="user-avatar-chip">
+                  <span className="user-avatar-circle">{getInitials(displayName)}</span>
+                  <span>{displayName}</span>
                 </span>
                 <button
                   type="button"
                   className="btn btn-secondary"
+                  style={{ padding: '0.4rem 0.78rem', fontSize: '0.8rem' }}
                   onClick={handleLogout}
                 >
                   Log Out
@@ -392,18 +485,33 @@ export default function App() {
       <main className="container">
         {!token ? (
           <AuthView onAuthSuccess={handleAuthSuccess} notify={notify} />
-        ) : tab === 'events' ? (
+        ) : tab === 'home' || tab === 'explore' ? (
           <EventsDashboard
+            mode={tab}
             events={events}
             loading={eventsLoading}
             token={token}
             sseConnected={sseConnected}
             waitlist={waitlist}
+            savedEventIds={savedEventIds}
+            activeCategory={activeCategory}
+            onSelectCategory={setActiveCategory}
+            onToggleSave={handleToggleSave}
             onRefresh={refreshAll}
+            onOpenCreate={() => setTab('create')}
             onHoldCreated={handleHoldCreated}
             onJoinWaitlist={handleJoinWaitlist}
             onLeaveWaitlist={handleLeaveWaitlist}
             onClaimWaitlist={handleClaimWaitlist}
+            notify={notify}
+          />
+        ) : tab === 'create' ? (
+          <CreateEventPage
+            token={token}
+            onCreated={async () => {
+              await refreshAll();
+              setTab('home');
+            }}
             notify={notify}
           />
         ) : tab === 'bookings' ? (
@@ -415,6 +523,7 @@ export default function App() {
             getIdempotencyKey={getIdempotencyKey}
             onConfirmHold={handleConfirmHold}
             onCancelHold={handleCancelHold}
+            onExtendHold={handleExtendHold}
             onCancelBooking={handleCancelBooking}
             onRefresh={refreshAll}
             notify={notify}
@@ -429,10 +538,70 @@ export default function App() {
         )}
       </main>
 
+      <footer className="app-footer">
+        <div className="footer-inner">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <div className="brand-logo-box" style={{ width: '28px', height: '28px', fontSize: '0.76rem' }}>
+                SL
+              </div>
+              <div>
+                <div className="brand-title" style={{ fontSize: '0.92rem' }}>
+                  Seat<span>Lock</span>
+                </div>
+                <div className="brand-subtitle">Lock Seats. Zero Oversell.</div>
+              </div>
+            </div>
+            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.45rem' }}>
+              Built on ACID PostgreSQL transactions, FOR UPDATE SKIP LOCKED hold recovery,
+              idempotent booking keys, and real-time SSE inventory streaming.
+            </div>
+          </div>
+
+          <div style={{ textAlign: 'right' }}>
+            <div className="footer-pills">
+              {[
+                { label: 'Concerts', bg: '#e0f2fe', color: '#0369a1' },
+                { label: 'Workshops', bg: '#d1fae5', color: '#059669' },
+                { label: 'College Events', bg: '#fef3c7', color: '#d97706' },
+                { label: 'Festivals', bg: '#ffe4e6', color: '#be123c' },
+                { label: 'Sports', bg: '#ffedd5', color: '#ea580c' },
+              ].map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  className="footer-chip"
+                  style={{
+                    background: chip.bg,
+                    color: chip.color,
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => {
+                    if (token) {
+                      setTab('home');
+                      setActiveCategory(chip.label);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+              &copy; 2026 SeatLock &bull; Atomic Event Ticketing Engine
+            </div>
+          </div>
+        </div>
+      </footer>
+
       {dockHold && (
         <div className="hold-dock">
           <div>
-            <div style={{ fontSize: '0.82rem', opacity: 0.78 }}>Active Hold ({dockHold.seats_count} seats)</div>
+            <div style={{ fontSize: '0.82rem', opacity: 0.78 }}>
+              Active Hold ({dockHold.seats_count} seats)
+            </div>
             <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
               {dockHold.event_name} &middot;{' '}
               <span style={{ color: '#fbbf24' }}>

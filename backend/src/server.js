@@ -19,7 +19,7 @@ app.use(express.json());
 app.get('/api/health', async (req, res) => {
   const started = Date.now();
   try {
-    await pool.query('SELECT 1');
+    await pool.resilientQuery('SELECT 1');
     return res.status(200).json({
       status: 'ok',
       database: 'connected',
