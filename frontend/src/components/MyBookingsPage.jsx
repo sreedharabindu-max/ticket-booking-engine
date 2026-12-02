@@ -1,302 +1,244 @@
-import { useState } from 'react';
-import CountdownTimer, { getRemainingMs } from './CountdownTimer';
-import TicketModal from './TicketModal';
+import React from 'react';
+import { Clock, Download, QrCode, RefreshCw, Ticket, XCircle } from './Icons';
+import CountdownTimer from './CountdownTimer';
 
 export default function MyBookingsPage({
-  holds,
-  bookings,
-  loading,
-  user,
-  getIdempotencyKey,
+  activeHolds,
+  pastHolds,
+  confirmedBookings,
+  cancelledBookings,
   onConfirmHold,
   onCancelHold,
   onExtendHold,
   onCancelBooking,
-  onRefresh,
-  notify,
+  onOpenTicket,
+  busyId,
 }) {
-  const [busyId, setBusyId] = useState(null);
-  const [ticketBooking, setTicketBooking] = useState(null);
-
-  const activeHolds = holds.filter(
-    (h) => h.status === 'ACTIVE' && getRemainingMs(h.expires_at) > 0
-  );
-  const pastHolds = holds.filter(
-    (h) => h.status !== 'ACTIVE' || getRemainingMs(h.expires_at) <= 0
-  );
-  const confirmedBookings = bookings.filter((b) => b.status === 'CONFIRMED');
-  const cancelledBookings = bookings.filter((b) => b.status === 'CANCELLED');
-
-  const handleConfirm = async (hold) => {
-    setBusyId(`confirm-${hold.id}`);
-    try {
-      const key = getIdempotencyKey(hold.id);
-      await onConfirmHold(hold, key);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleCancelHold = async (holdId) => {
-    setBusyId(`cancel-hold-${holdId}`);
-    try {
-      await onCancelHold(holdId);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleExtendHold = async (holdId) => {
-    setBusyId(`extend-hold-${holdId}`);
-    try {
-      await onExtendHold(holdId);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleCancelBooking = async (bookingId) => {
-    setBusyId(`cancel-booking-${bookingId}`);
-    try {
-      await onCancelBooking(bookingId);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleCopyBookingId = async (id) => {
-    try {
-      await navigator.clipboard.writeText(id);
-      notify('success', 'Booking ID copied to clipboard.');
-    } catch {
-      notify('info', `Booking ID: ${id}`);
-    }
-  };
-
-  const handleExportCsv = () => {
-    const header = ['Type', 'ID', 'Event', 'Seats', 'Status', 'IdempotencyKey', 'CreatedAt'];
+  function exportCsv() {
     const rows = [
-      ...holds.map((h) => [
-        'HOLD',
-        h.id,
-        `"${String(h.event_name || '').replace(/"/g, '""')}"`,
-        h.seats_count,
-        h.status,
-        '',
-        h.created_at,
-      ]),
-      ...bookings.map((b) => [
-        'BOOKING',
+      ['Booking ID', 'Event', 'Venue', 'Seats', 'Unit Price', 'Total', 'Status', 'Created At'],
+      ...confirmedBookings.map((b) => [
         b.id,
-        `"${String(b.event_name || '').replace(/"/g, '""')}"`,
+        `"${(b.event_name || '').replace(/"/g, '""')}"`,
+        `"${(b.venue || '').replace(/"/g, '""')}"`,
         b.seats_count,
+        b.ticket_price || 0,
+        (b.seats_count || 1) * (b.ticket_price || 0),
         b.status,
-        b.idempotency_key,
         b.created_at,
       ]),
     ];
-
-    const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `seatlock-bookings-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'seatlock-bookings.csv';
+    a.click();
     URL.revokeObjectURL(url);
-    notify('success', 'Exported holds & bookings to CSV.');
-  };
+  }
 
   return (
-    <div className="stack">
-      <div className="bento-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div>
-          <span className="tag-pill tag-cobalt">Passbook &amp; Hold Queue</span>
-          <h2 style={{ margin: '0.35rem 0 0.15rem' }}>Your Reservations</h2>
-          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            Confirm active 120s holds idempotently or manage confirmed QR passes.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+      {/* Active 120s Holds */}
+      <div className="dark-panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Clock size={18} color="var(--amber)" />
+            <h3 style={{ margin: 0, fontSize: '1.12rem' }}>Active Seat Holds ({activeHolds.length})</h3>
           </div>
+          <span className="badge-pill badge-amber">120s TTL Lock</span>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button
-            type="button"
-            className="btn btn-outline"
-            disabled={holds.length === 0 && bookings.length === 0}
-            onClick={handleExportCsv}
-          >
-            Export CSV
-          </button>
-          <button type="button" className="btn btn-cobalt" onClick={onRefresh}>
-            Refresh
-          </button>
-        </div>
+
+        {activeHolds.length === 0 ? (
+          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+            No pending checkout holds. Select seats in Discover or the 3D Seat Explorer to lock for 120 seconds.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {activeHolds.map((h) => (
+              <div
+                key={h.id}
+                style={{
+                  padding: 14,
+                  borderRadius: 14,
+                  background: 'var(--bg-input)',
+                  border: '1px solid var(--border)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>{h.event_name}</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    {h.seats_count} seat(s) • {h.ticket_price > 0 ? `₹${h.ticket_price * h.seats_count}` : 'Free'} • Expires in{' '}
+                    <span className="mono" style={{ color: 'var(--amber)', fontWeight: 700 }}>
+                      <CountdownTimer expiresAt={h.expires_at} />
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-dark btn-sm"
+                    disabled={busyId === h.id}
+                    onClick={() => onExtendHold(h)}
+                  >
+                    <RefreshCw size={13} /> +1m
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    disabled={busyId === h.id}
+                    onClick={() => onCancelHold(h)}
+                  >
+                    Release
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-emerald btn-sm"
+                    disabled={busyId === h.id}
+                    onClick={() => onConfirmHold(h)}
+                  >
+                    Confirm & Pay
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="passbook-cols">
-        {/* Left Column: Active Holds */}
-        <div className="bento-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
-            <h3 style={{ margin: 0 }}>Active Holds ({activeHolds.length})</h3>
-            <span className="tag-pill tag-amber">120s TTL</span>
+      {/* Confirmed QR Passes */}
+      <div className="dark-panel">
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Ticket size={18} color="var(--emerald-bright)" />
+            <h3 style={{ margin: 0, fontSize: '1.12rem' }}>Confirmed QR Passes ({confirmedBookings.length})</h3>
           </div>
+          {confirmedBookings.length > 0 && (
+            <button type="button" className="btn btn-dark btn-sm" onClick={exportCsv}>
+              <Download size={14} /> Export CSV
+            </button>
+          )}
+        </div>
 
-          {loading && holds.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Loading holds...</div>
-          ) : activeHolds.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              No active holds. Select any event in Live Marketplace or Ticket Studio to lock seats.
-            </div>
-          ) : (
-            <div className="stack">
-              {activeHolds.map((hold) => (
-                <div key={hold.id} className="list-item">
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                      <strong>{hold.event_name}</strong>
-                      <span className="tag-pill tag-cobalt">{hold.seats_count} seat(s)</span>
-                      <span className="tag-pill tag-amber">
-                        <CountdownTimer expiresAt={hold.expires_at} onExpire={onRefresh} />
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
-                      Hold ID: <code>{hold.id.slice(0, 14)}...</code>
+        {confirmedBookings.length === 0 ? (
+          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+            No confirmed tickets yet. Confirm an active hold to generate an entry QR pass.
+          </p>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 12 }}>
+            {confirmedBookings.map((b) => {
+              const totalPaid = Number(b.ticket_price || 0) * Number(b.seats_count || 1);
+              return (
+                <div
+                  key={b.id}
+                  style={{
+                    padding: 16,
+                    borderRadius: 16,
+                    background: 'var(--bg-input)',
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span className="badge-pill badge-published">Confirmed</span>
+                    <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--amber)', fontWeight: 700 }}>
+                      {totalPaid > 0 ? `₹${totalPaid.toLocaleString('en-IN')}` : 'Free Pass'}
+                    </span>
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '1rem' }}>{b.event_name}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {b.venue || 'Main Auditorium'} • {b.seats_count} seat(s)
                     </div>
                   </div>
-
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                    {(hold.extended_count || 0) === 0 && (
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        style={{ padding: '0.38rem 0.7rem', fontSize: '0.78rem' }}
-                        disabled={busyId !== null}
-                        onClick={() => handleExtendHold(hold.id)}
-                      >
-                        {busyId === `extend-hold-${hold.id}` ? '...' : '+1m'}
-                      </button>
-                    )}
+                  <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    ID: {b.id}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
                     <button
                       type="button"
-                      className="btn btn-danger-soft"
-                      style={{ padding: '0.38rem 0.7rem', fontSize: '0.78rem' }}
-                      disabled={busyId !== null}
-                      onClick={() => handleCancelHold(hold.id)}
+                      className="btn btn-emerald btn-sm"
+                      style={{ flex: 1 }}
+                      onClick={() => onOpenTicket(b)}
+                    >
+                      <QrCode size={14} /> Open QR Pass
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      disabled={busyId === b.id}
+                      onClick={() => onCancelBooking(b.id)}
                     >
                       Cancel
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-emerald"
-                      style={{ padding: '0.38rem 0.8rem', fontSize: '0.78rem' }}
-                      disabled={busyId !== null}
-                      onClick={() => handleConfirm(hold)}
-                    >
-                      {busyId === `confirm-${hold.id}` ? 'Confirming...' : 'Confirm'}
-                    </button>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Right Column: Confirmed Bookings & History */}
-        <div className="stack">
-          <div className="bento-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
-              <h3 style={{ margin: 0 }}>Confirmed Passes ({confirmedBookings.length})</h3>
-              <span className="tag-pill tag-emerald">Confirmed</span>
-            </div>
-
-            {loading && bookings.length === 0 ? (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Loading bookings...</div>
-            ) : confirmedBookings.length === 0 ? (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                No confirmed passes yet.
-              </div>
-            ) : (
-              <div className="stack">
-                {confirmedBookings.map((booking) => (
-                  <div key={booking.id} className="list-item">
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                        <strong>{booking.event_name}</strong>
-                        <span className="tag-pill tag-cobalt">{booking.seats_count} seat(s)</span>
-                        <span className="tag-pill tag-emerald">CONFIRMED</span>
-                      </div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.28rem' }}>
-                        {booking.event_venue && <span>{booking.event_venue} &bull; </span>}
-                        ID: <code>{booking.id.slice(0, 12)}...</code>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '0.45rem' }}>
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        style={{ padding: '0.38rem 0.75rem', fontSize: '0.78rem' }}
-                        onClick={() => setTicketBooking(booking)}
-                      >
-                        QR Pass
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger-solid"
-                        style={{ padding: '0.38rem 0.75rem', fontSize: '0.78rem' }}
-                        disabled={busyId !== null}
-                        onClick={() => handleCancelBooking(booking.id)}
-                      >
-                        {busyId === `cancel-booking-${booking.id}` ? '...' : 'Cancel'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+              );
+            })}
           </div>
-
-          {(pastHolds.length > 0 || cancelledBookings.length > 0) && (
-            <div className="bento-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h3 style={{ margin: 0, fontSize: '1rem' }}>
-                  History ({pastHolds.length + cancelledBookings.length})
-                </h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  Expired &amp; Cancelled
-                </span>
-              </div>
-              <div className="stack" style={{ gap: '0.55rem' }}>
-                {pastHolds.slice(0, 8).map((h) => {
-                  const st =
-                    h.status === 'ACTIVE' && getRemainingMs(h.expires_at) <= 0 ? 'EXPIRED' : h.status;
-                  return (
-                    <div key={`ph-${h.id}`} className="list-item" style={{ padding: '0.65rem 0.85rem' }}>
-                      <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{h.event_name}</span>
-                      <span className="tag-pill" style={{ background: 'var(--border)', color: 'var(--text-muted)' }}>
-                        HOLD {st}
-                      </span>
-                    </div>
-                  );
-                })}
-                {cancelledBookings.slice(0, 8).map((b) => (
-                  <div key={`cb-${b.id}`} className="list-item" style={{ padding: '0.65rem 0.85rem' }}>
-                    <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{b.event_name}</span>
-                    <span className="tag-pill tag-danger">CANCELLED</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
-      {ticketBooking && (
-        <TicketModal
-          booking={ticketBooking}
-          user={user}
-          onClose={() => setTicketBooking(null)}
-          onCopyId={handleCopyBookingId}
-        />
+      {/* History */}
+      {(pastHolds.length > 0 || cancelledBookings.length > 0) && (
+        <div className="dark-panel">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+            <XCircle size={16} color="var(--text-muted)" />
+            <h3 style={{ margin: 0, fontSize: '1rem' }}>
+              Released Holds & Cancelled Passes ({pastHolds.length + cancelledBookings.length})
+            </h3>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {cancelledBookings.map((c) => (
+              <div
+                key={c.id}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: 12,
+                  background: 'var(--bg-input)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '0.82rem',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <span>
+                  {c.event_name} ({c.seats_count} seat{c.seats_count > 1 ? 's' : ''})
+                </span>
+                <span className="badge-pill badge-danger" style={{ fontSize: '0.68rem' }}>
+                  Refunded / Cancelled
+                </span>
+              </div>
+            ))}
+            {pastHolds.slice(0, 6).map((h) => (
+              <div
+                key={h.id}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: 12,
+                  background: 'var(--bg-input)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '0.82rem',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <span>
+                  {h.event_name} ({h.seats_count} seat{h.seats_count > 1 ? 's' : ''})
+                </span>
+                <span className="mono">{h.status}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

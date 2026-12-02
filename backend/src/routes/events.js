@@ -105,7 +105,7 @@ router.get('/stream', (req, res) => {
 });
 
 router.post('/', authenticateToken, async (req, res) => {
-  const { name, total_capacity, venue, event_date, category, description } = req.body || {};
+  const { name, total_capacity, venue, event_date, category, description, ticket_price } = req.body || {};
 
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'Event name is required' });
@@ -114,6 +114,11 @@ router.post('/', authenticateToken, async (req, res) => {
   const capacity = Number(total_capacity);
   if (!Number.isInteger(capacity) || capacity <= 0) {
     return res.status(400).json({ error: 'total_capacity must be a positive integer' });
+  }
+
+  const price = ticket_price !== undefined ? Number(ticket_price) : 0;
+  if (!Number.isInteger(price) || price < 0) {
+    return res.status(400).json({ error: 'ticket_price must be a non-negative integer' });
   }
 
   const cleanVenue =
@@ -131,10 +136,10 @@ router.post('/', authenticateToken, async (req, res) => {
 
   try {
     const { rows } = await pool.resilientQuery(
-      `INSERT INTO events (organizer_id, name, venue, event_date, category, description, total_capacity, available_seats)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-       RETURNING id, organizer_id, name, venue, event_date, category, description, total_capacity, available_seats, created_at`,
-      [req.user.id, name.trim(), cleanVenue, parsedDate.toISOString(), cleanCategory, cleanDescription, capacity]
+      `INSERT INTO events (organizer_id, name, venue, event_date, category, description, ticket_price, total_capacity, available_seats)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+       RETURNING id, organizer_id, name, venue, event_date, category, description, ticket_price, total_capacity, available_seats, created_at`,
+      [req.user.id, name.trim(), cleanVenue, parsedDate.toISOString(), cleanCategory, cleanDescription, price, capacity]
     );
 
     const created = {
@@ -167,6 +172,7 @@ router.get('/', async (req, res) => {
           e.event_date,
           e.category,
           e.description,
+          COALESCE(e.ticket_price, 0)::int AS ticket_price,
           e.total_capacity,
           e.available_seats,
           e.created_at,

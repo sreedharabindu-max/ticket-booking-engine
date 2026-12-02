@@ -36,6 +36,9 @@ export const api = {
   login: (payload) =>
     apiRequest('/api/auth/login', { method: 'POST', body: payload }),
 
+  googleAuth: (payload) =>
+    apiRequest('/api/auth/google', { method: 'POST', body: payload }),
+
   getHealth: () => apiRequest('/api/health'),
 
   getEvents: () => apiRequest('/api/events'),

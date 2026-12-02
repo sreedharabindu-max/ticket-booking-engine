@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, X } from './Icons';
 import { api } from '../api';
 
 export default function EventLedgerModal({ event, onClose }) {
@@ -6,142 +7,133 @@ export default function EventLedgerModal({ event, onClose }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadLedger = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await api.getEventLedger(event.id);
-      setLedger(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadLedger();
-  }, [event.id]);
+    if (!event) return;
+    let active = true;
+    setLoading(true);
+    api
+      .getEventLedger(event.id)
+      .then((res) => {
+        if (active) setLedger(res);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || 'Could not load ledger');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [event]);
+
+  if (!event) return null;
+
+  const ev = ledger?.event || event;
+  const available = Number(ev.available_seats || 0);
+  const activeHolds = Number(ev.active_holds || 0);
+  const confirmed = Number(ev.confirmed_bookings || 0);
+  const capacity = Number(ev.total_capacity || 0);
+  const sum = available + activeHolds + confirmed;
+  const reconciled = sum === capacity;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal-card wide">
-        <div className="modal-header">
-          <div>
-            <h3>Audit Ledger &amp; G5 Proof &mdash; {event.name}</h3>
-            <p style={{ margin: '0.25rem 0 0', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-              Real-time PostgreSQL transaction audit trail and exact seat reconciliation.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              type="button"
-              className="btn btn-outline"
-              style={{ padding: '0.35rem 0.65rem' }}
-              onClick={loadLedger}
-            >
-              Refresh
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline"
-              style={{ padding: '0.35rem 0.65rem' }}
-              onClick={onClose}
-            >
-              Close
-            </button>
-          </div>
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <span className={`badge-pill ${reconciled ? 'badge-published' : 'badge-danger'}`}>
+            <ShieldCheck size={13} /> G5 AUDIT RECONCILIATION
+          </span>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
+            <X size={16} />
+          </button>
         </div>
 
-        {loading && !ledger ? (
-          <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}>Loading audit ledger...</div>
+        <h3 className="serif-display" style={{ margin: '0 0 12px', fontSize: '1.45rem' }}>
+          {ev.name}
+        </h3>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 10,
+            marginBottom: 16,
+          }}
+        >
+          {[
+            { label: 'Available', val: available, color: 'var(--emerald-bright)' },
+            { label: 'Active Holds', val: activeHolds, color: 'var(--amber)' },
+            { label: 'Confirmed', val: confirmed, color: 'var(--sky)' },
+            { label: 'Capacity', val: capacity, color: 'var(--text)' },
+          ].map((k) => (
+            <div
+              key={k.label}
+              style={{
+                padding: 12,
+                borderRadius: 12,
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border)',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{k.label}</div>
+              <div className="mono" style={{ fontSize: '1.25rem', fontWeight: 800, color: k.color }}>
+                {k.val}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div
+          className="mono"
+          style={{
+            padding: '10px 14px',
+            borderRadius: 12,
+            background: 'var(--emerald-soft)',
+            color: 'var(--emerald-bright)',
+            fontSize: '0.8rem',
+            marginBottom: 16,
+          }}
+        >
+          Invariant Check: {available} + {activeHolds} + {confirmed} = {sum} / {capacity} (
+          {reconciled ? 'EXACT MATCH' : 'MISMATCH'})
+        </div>
+
+        {loading ? (
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>Loading transaction trail...</div>
         ) : error ? (
-          <div style={{ textAlign: 'center', color: 'var(--danger)', padding: '1.5rem' }}>
-            {error}
-          </div>
-        ) : ledger ? (
-          <div className="stack" style={{ gap: '1rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.6rem' }}>
-              <div style={{ background: 'var(--surface-alt)', padding: '0.65rem', borderRadius: '8px', textAlign: 'center', border: '1px solid var(--border)' }}>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{ledger.event.total_capacity}</div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Total Capacity</div>
-              </div>
-              <div style={{ background: 'var(--emerald-soft)', padding: '0.65rem', borderRadius: '8px', textAlign: 'center' }}>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--emerald)' }}>
-                  {ledger.event.available_seats}
-                </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--emerald)' }}>Available</div>
-              </div>
-              <div style={{ background: 'var(--amber-soft)', padding: '0.65rem', borderRadius: '8px', textAlign: 'center' }}>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--amber)' }}>
-                  {ledger.event.active_holds}
-                </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--amber)' }}>Active Holds</div>
-              </div>
-              <div style={{ background: 'var(--cobalt-soft)', padding: '0.65rem', borderRadius: '8px', textAlign: 'center' }}>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--cobalt)' }}>
-                  {ledger.event.confirmed_bookings}
-                </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--cobalt)' }}>Confirmed</div>
-              </div>
-            </div>
-
-            <div className="idempotency-note" style={{ marginBottom: 0 }}>
-              <strong>G5 Reconciliation:</strong>{' '}
-              {ledger.event.available_seats} + {ledger.event.active_holds} +{' '}
-              {ledger.event.confirmed_bookings} ={' '}
-              <strong>{ledger.event.total_capacity}</strong>{' '}
-              <span
-                className={`tag-pill ${
-                  ledger.event.is_reconciled ? 'tag-emerald' : 'tag-danger'
-                }`}
-                style={{ marginLeft: '0.4rem' }}
+          <div style={{ color: '#fca5a5', fontSize: '0.86rem' }}>{error}</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
+            {(ledger?.activity || []).map((act, idx) => (
+              <div
+                key={`${act.type}-${act.ref_id}-${idx}`}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 10,
+                  background: 'var(--bg-input)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontSize: '0.8rem',
+                }}
               >
-                {ledger.event.is_reconciled ? 'EXACT MATCH' : 'MISMATCH'}
-              </span>
-              <div style={{ marginTop: '0.4rem' }}>
-                Historical Totals &mdash; Expired Holds: <strong>{ledger.event.expired_holds}</strong> |
-                Cancelled Holds: <strong>{ledger.event.cancelled_holds}</strong> |
-                Cancelled Bookings: <strong>{ledger.event.cancelled_bookings}</strong>
+                <div>
+                  <strong>{act.actor_name || 'Attendee'}</strong> • {act.seats_count} seat(s)
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    {act.type}
+                  </span>
+                  <span className="badge-pill badge-sky" style={{ fontSize: '0.66rem', padding: '2px 8px' }}>
+                    {act.status}
+                  </span>
+                </div>
               </div>
-            </div>
-
-            <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
-              {ledger.activity.length === 0 ? (
-                <div className="empty-state">No hold or booking transactions yet.</div>
-              ) : (
-                <table className="lab-table">
-                  <thead>
-                    <tr>
-                      <th>Type</th>
-                      <th>Status</th>
-                      <th>Seats</th>
-                      <th>User</th>
-                      <th>Time</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ledger.activity.map((item) => (
-                      <tr key={`${item.kind}-${item.id}`}>
-                        <td>
-                          <strong>{item.kind}</strong>
-                        </td>
-                        <td>
-                          <span className="tag-pill tag-cobalt">
-                            {item.status}
-                          </span>
-                        </td>
-                        <td>{item.seats_count}</td>
-                        <td>{item.actor_name || 'User'}</td>
-                        <td>{new Date(item.timestamp).toLocaleTimeString()}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+            ))}
           </div>
-        ) : null}
+        )}
       </div>
     </div>
   );

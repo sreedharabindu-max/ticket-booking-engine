@@ -1,98 +1,127 @@
-function DeterministicQrSvg({ seed }) {
-  const size = 7;
-  const cells = [];
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
+import React, { useMemo, useState } from 'react';
+import { Check, Copy, MapPin, Printer, ShieldCheck, X } from './Icons';
 
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
-      const bit = ((hash >> ((r * size + c) % 24)) ^ (r * 7 + c * 13)) & 1;
-      const isCorner = (r < 2 && c < 2) || (r < 2 && c > size - 3) || (r > size - 3 && c < 2);
-      if (isCorner || bit === 1) {
-        cells.push(<rect key={`${r}-${c}`} x={c * 10} y={r * 10} width="8" height="8" rx="1.5" fill="#0f172a" />);
+function DeterministicQrSvg({ seed }) {
+  const cells = useMemo(() => {
+    let hash = 2166136261;
+    const text = String(seed || 'SEATLOCK');
+    for (let i = 0; i < text.length; i += 1) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const size = 21;
+    const grid = [];
+    for (let r = 0; r < size; r += 1) {
+      for (let c = 0; c < size; c += 1) {
+        const inTopLeft = r < 7 && c < 7;
+        const inTopRight = r < 7 && c >= size - 7;
+        const inBottomLeft = r >= size - 7 && c < 7;
+        let fill = false;
+        if (inTopLeft || inTopRight || inBottomLeft) {
+          const lr = r < 7 ? r : r - (size - 7);
+          const lc = c < 7 ? c : c - (size - 7);
+          fill =
+            lr === 0 ||
+            lr === 6 ||
+            lc === 0 ||
+            lc === 6 ||
+            (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+        } else {
+          hash = Math.imul(hash ^ (r * 31 + c), 1103515245) + 12345;
+          fill = (hash >>> 16) % 2 === 0;
+        }
+        if (fill) grid.push({ r, c });
       }
     }
-  }
+    return grid;
+  }, [seed]);
 
   return (
-    <svg width="70" height="70" viewBox="0 0 70 70" aria-hidden="true">
-      {cells}
+    <svg width="160" height="160" viewBox="0 0 21 21" style={{ background: '#ffffff', padding: 10, borderRadius: 14 }}>
+      {cells.map((cell, idx) => (
+        <rect key={idx} x={cell.c} y={cell.r} width="1" height="1" fill="#090e1a" />
+      ))}
     </svg>
   );
 }
 
-export default function TicketModal({ booking, user, onClose, onCopyId }) {
+export default function TicketModal({ booking, onClose }) {
+  const [copied, setCopied] = useState(false);
+
+  if (!booking) return null;
+
+  const totalPaid = Number(booking.ticket_price || 0) * Number(booking.seats_count || 1);
+
+  async function copyBookingId() {
+    try {
+      await navigator.clipboard.writeText(booking.id);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  }
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal-card">
-        <div className="modal-header">
-          <h3>Digital Event Pass</h3>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '0.35rem 0.65rem' }}
-            onClick={onClose}
-          >
-            Close
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" style={{ maxWidth: 440, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <span className="badge-pill badge-published">
+            <ShieldCheck size={13} /> VERIFIED ENTRY PASS
+          </span>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
+            <X size={16} />
           </button>
         </div>
 
-        <div className="ticket-pass">
-          <div className="ticket-top">
-            <span className="tag-pill tag-emerald">CONFIRMED ENTRY PASS</span>
-            <h4>{booking.event_name}</h4>
-            <div style={{ fontSize: '0.82rem', opacity: 0.82 }}>
-              Holder: {user?.name || user?.email}
-            </div>
-          </div>
+        <h3 className="serif-display" style={{ margin: '0 0 6px', fontSize: '1.45rem' }}>
+          {booking.event_name}
+        </h3>
+        <div style={{ fontSize: '0.82rem', color: 'var(--emerald-bright)', marginBottom: 18 }}>
+          <MapPin size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+          {booking.venue || 'Main Auditorium'} • {booking.event_date || 'Confirmed Live'}
+        </div>
 
-          <div className="ticket-body">
-            <div className="ticket-meta-grid">
-              <div>
-                <div className="ticket-meta-label">Seats</div>
-                <strong>
-                  {booking.seats_count} {booking.seats_count === 1 ? 'Seat' : 'Seats'}
-                </strong>
-              </div>
-              <div>
-                <div className="ticket-meta-label">Status</div>
-                <strong>{booking.status}</strong>
-              </div>
-              <div>
-                <div className="ticket-meta-label">Booking Ref</div>
-                <code>{booking.id.slice(0, 8).toUpperCase()}</code>
-              </div>
-              <div>
-                <div className="ticket-meta-label">Issued</div>
-                <span>{new Date(booking.created_at).toLocaleTimeString()}</span>
-              </div>
-            </div>
-            <div className="ticket-qr">
-              <DeterministicQrSvg seed={booking.id} />
-            </div>
+        <div style={{ display: 'inline-block', marginBottom: 16 }}>
+          <DeterministicQrSvg seed={booking.id} />
+        </div>
+
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 14,
+            background: 'var(--bg-input)',
+            border: '1px solid var(--border)',
+            marginBottom: 16,
+            textAlign: 'left',
+            fontSize: '0.82rem',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span style={{ color: 'var(--text-muted)' }}>Seats Admitted</span>
+            <strong>{booking.seats_count} Guest(s)</strong>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span style={{ color: 'var(--text-muted)' }}>Amount Paid</span>
+            <strong style={{ color: 'var(--amber)' }}>
+              {totalPaid > 0 ? `₹${totalPaid.toLocaleString('en-IN')}` : 'Free Pass'}
+            </strong>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ color: 'var(--text-muted)' }}>Pass UUID</span>
+            <span className="mono" style={{ fontSize: '0.72rem' }}>
+              {booking.id.slice(0, 18)}...
+            </span>
           </div>
         </div>
 
-        <div className="idempotency-note">
-          <strong>Booking ID:</strong> <code>{booking.id}</code>
-          <br />
-          <strong>Idempotency Key:</strong> <code>{booking.idempotency_key}</code>
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.65rem' }}>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ flex: 1 }}
-            onClick={() => onCopyId(booking.id)}
-          >
-            Copy Booking ID
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button type="button" className="btn btn-dark" style={{ flex: 1 }} onClick={copyBookingId}>
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+            {copied ? 'Copied ID' : 'Copy ID'}
           </button>
-          <button type="button" className="btn btn-cobalt" style={{ flex: 1 }} onClick={() => window.print()}>
-            Print Pass
+          <button type="button" className="btn btn-emerald" style={{ flex: 1 }} onClick={() => window.print()}>
+            <Printer size={15} /> Print Pass
           </button>
         </div>
       </div>

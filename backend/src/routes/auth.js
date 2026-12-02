@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../db/pool');
@@ -88,6 +89,63 @@ router.post('/login', async (req, res) => {
     return res.status(200).json({ token, user });
   } catch (err) {
     console.error('Login error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+router.post('/google', async (req, res) => {
+  const { id_token, email, name } = req.body || {};
+
+  let googleEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  let googleName = typeof name === 'string' ? name.trim() : '';
+
+  try {
+    // If an id_token is supplied, verify it via Google tokeninfo endpoint
+    if (id_token && typeof id_token === 'string') {
+      const verifyRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(id_token)}`
+      );
+      if (!verifyRes.ok) {
+        return res.status(401).json({ error: 'Invalid Google ID token' });
+      }
+      const tokenInfo = await verifyRes.json();
+      if (process.env.GOOGLE_CLIENT_ID && tokenInfo.aud !== process.env.GOOGLE_CLIENT_ID) {
+        return res.status(401).json({ error: 'Google token audience mismatch' });
+      }
+      googleEmail = String(tokenInfo.email || '').trim().toLowerCase();
+      googleName = String(tokenInfo.name || googleEmail.split('@')[0] || 'Google User').trim();
+    }
+
+    if (!googleEmail || !googleEmail.includes('@')) {
+      return res.status(400).json({ error: 'Valid Google email is required' });
+    }
+    if (!googleName) {
+      googleName = googleEmail.split('@')[0];
+    }
+
+    const existing = await pool.resilientQuery(
+      `SELECT id, name, email, created_at FROM users WHERE email = $1`,
+      [googleEmail]
+    );
+
+    let user;
+    if (existing.rows.length > 0) {
+      user = existing.rows[0];
+    } else {
+      const placeholderHash = await bcrypt.hash(crypto.randomUUID(), 10);
+      const inserted = await pool.resilientQuery(
+        `INSERT INTO users (name, email, password_hash)
+         VALUES ($1, $2, $3)
+         RETURNING id, name, email, created_at`,
+        [googleName.slice(0, 100), googleEmail, placeholderHash]
+      );
+      user = inserted.rows[0];
+    }
+
+    const token = signToken(user);
+    return res.status(200).json({ token, user, provider: 'google' });
+  } catch (err) {
+    console.error('Google auth error:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 });

@@ -1,165 +1,153 @@
-import { useState } from 'react';
-import { api } from '../api';
-
-const CATEGORIES = ['Auto-Detect', 'Concerts', 'Workshops', 'College Events', 'Festivals', 'Sports'];
-const QUICK_CAPACITIES = [10, 25, 50, 100];
+import React, { useState } from 'react';
+import { Calendar, IndianRupee, MapPin, PlusCircle, Sparkles } from './Icons';
 
 const PRESETS = [
   {
-    label: 'Tech Summit',
-    name: 'Cloud & Distributed Systems Summit',
-    venue: 'HICC Convention Hall, Hyderabad',
-    category: 'Workshops',
-    capacity: 50,
-    description: 'Deep-dive systems architecture sessions with live seat-locking demo.',
+    name: 'Hyderabad Indie Symphony Night',
+    venue: 'Shilpakala Vedika, Hyderabad',
+    event_date: '2026-12-18 • 19:30',
+    category: 'Music',
+    total_capacity: 120,
+    ticket_price: 799,
+    description: 'Live 24-piece acoustic orchestra & indie rock crossover under dome lighting.',
   },
   {
-    label: 'Live Concert',
-    name: 'Midnight Acoustic & Synth Live',
-    venue: 'Skyline Amphitheatre, Bengaluru',
-    category: 'Concerts',
-    capacity: 80,
-    description: 'Outdoor amphitheatre showcase with VIP Front, Main Floor & Balcony zones.',
+    name: 'Distributed Systems & AI Summit',
+    venue: 'HICC Novotel Arena, Hyderabad',
+    event_date: '2026-12-21 • 09:30',
+    category: 'Technology',
+    total_capacity: 150,
+    ticket_price: 1299,
+    description: 'Hands-on systems engineering keynotes on high-throughput ticketing & Postgres locking.',
   },
   {
-    label: 'Campus Hackathon',
-    name: 'National Engineering Hackathon 2026',
-    venue: 'Main Innovation Block, Campus',
-    category: 'College Events',
-    capacity: 60,
-    description: '24-hour student build sprint with workshops and finals showcase.',
-  },
-  {
-    label: 'Sports Final',
-    name: 'Premier Floodlit Championship',
-    venue: 'National Arena, Court A',
-    category: 'Sports',
-    capacity: 100,
-    description: 'Championship finals with instant QR passbook verification at entry.',
+    name: 'Bengaluru Midnight Standup Gala',
+    venue: 'Chowdiah Memorial Hall, Bengaluru',
+    event_date: '2026-12-24 • 20:00',
+    category: 'Comedy',
+    total_capacity: 98,
+    ticket_price: 499,
+    description: 'Two hours of unscripted crowd work and observational standup comedy.',
   },
 ];
 
-export default function CreateEventPage({ token, onCreated, notify }) {
+const CATEGORIES = ['Music', 'Technology', 'Arts & Design', 'Comedy', 'Sports', 'General'];
+const QUICK_PRICES = [0, 499, 799, 1499];
+const QUICK_CAPACITIES = [10, 50, 120, 300];
+
+export default function CreateEventPage({ onCreate, onCancel }) {
   const [name, setName] = useState('');
-  const [venue, setVenue] = useState('');
-  const [eventDate, setEventDate] = useState(() => {
-    const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    return d.toISOString().slice(0, 16);
-  });
-  const [category, setCategory] = useState('Auto-Detect');
-  const [capacity, setCapacity] = useState(25);
+  const [venue, setVenue] = useState('Shilpakala Vedika, Hyderabad');
+  const [eventDate, setEventDate] = useState('2026-12-22 • 19:00');
+  const [category, setCategory] = useState('Music');
+  const [ticketPrice, setTicketPrice] = useState(799);
+  const [totalCapacity, setTotalCapacity] = useState(120);
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
-  const applyPreset = (p) => {
-    setName(p.name);
-    setVenue(p.venue);
-    setCategory(p.category);
-    setCapacity(p.capacity);
-    setDescription(p.description);
-    notify('info', `Loaded "${p.label}" template — customize or publish!`);
-  };
+  function applyPreset(preset) {
+    setName(preset.name);
+    setVenue(preset.venue);
+    setEventDate(preset.event_date);
+    setCategory(preset.category);
+    setTotalCapacity(preset.total_capacity);
+    setTicketPrice(preset.ticket_price);
+    setDescription(preset.description);
+    setError('');
+  }
 
-  const handleSubmit = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const totalCapacity = Number(capacity);
-    if (!Number.isInteger(totalCapacity) || totalCapacity <= 0) {
-      notify('error', 'Total seat capacity must be a positive whole number.');
-      return;
-    }
-
+    setError('');
     setSubmitting(true);
     try {
-      const payload = {
+      await onCreate({
         name: name.trim(),
-        venue: venue.trim() || 'Main Auditorium',
-        event_date: eventDate ? new Date(eventDate).toISOString() : undefined,
-        total_capacity: totalCapacity,
+        venue: venue.trim() || 'Main Auditorium Arena',
+        event_date: eventDate.trim(),
+        category,
+        total_capacity: Number(totalCapacity),
+        ticket_price: Number(ticketPrice || 0),
         description: description.trim(),
-      };
-      if (category !== 'Auto-Detect') {
-        payload.category = category;
-      }
-
-      const created = await api.createEvent(token, payload);
-      notify('success', `Published "${created.name}" (${created.total_capacity} seats)!`);
-      await onCreated();
+      });
     } catch (err) {
-      notify('error', err.message);
+      setError(err.message || 'Could not publish event');
     } finally {
       setSubmitting(false);
     }
-  };
+  }
 
   return (
-    <div style={{ maxWidth: '720px', margin: '0 auto' }} className="stack">
-      <div className="bento-card">
-        <span className="tag-pill tag-cobalt">1-Click Event Templates</span>
-        <p style={{ margin: '0.45rem 0 0.75rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-          Pre-fill realistic event details with a single click or enter your own below.
-        </p>
-        <div className="filter-chips">
-          {PRESETS.map((p) => (
-            <button key={p.label} type="button" className="chip-btn" onClick={() => applyPreset(p)}>
-              + {p.label}
+    <div style={{ maxWidth: 820, margin: '0 auto' }}>
+      <div className="dark-panel" style={{ padding: 28 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+          <div>
+            <span className="badge-pill badge-published" style={{ marginBottom: 8 }}>
+              <Sparkles size={12} /> ORGANIZER STUDIO
+            </span>
+            <h2 className="serif-display" style={{ margin: 0, fontSize: '1.8rem' }}>
+              Host & Publish a Ticketed Event
+            </h2>
+          </div>
+          {onCancel && (
+            <button type="button" className="btn btn-dark btn-sm" onClick={onCancel}>
+              Back to Hub
             </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="bento-card">
-        <div style={{ marginBottom: '1.1rem' }}>
-          <span className="tag-pill tag-emerald" style={{ marginBottom: '0.45rem' }}>
-            Host Limited-Capacity Event
-          </span>
-          <h2 style={{ margin: '0.35rem 0 0.25rem' }}>Publish New Event</h2>
-          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            All capacity bounds are enforced at the PostgreSQL schema &amp; transaction layer.
-          </p>
+          )}
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label htmlFor="host-title">Event Title</label>
-            <input
-              id="host-title"
-              type="text"
-              placeholder="e.g. Cloud Systems Summit, Live Concert, or Campus Fest"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
+        {/* 1-Click Presets */}
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>
+            1-Click Real-World Presets:
           </div>
-
-          <div className="form-group">
-            <label htmlFor="host-venue">Location / Venue</label>
-            <input
-              id="host-venue"
-              type="text"
-              placeholder="e.g. Grand Auditorium, Hall B"
-              value={venue}
-              onChange={(e) => setVenue(e.target.value)}
-            />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {PRESETS.map((p) => (
+              <button key={p.name} type="button" className="city-chip" onClick={() => applyPreset(p)}>
+                + {p.name} (₹{p.ticket_price})
+              </button>
+            ))}
           </div>
+        </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
-            <div className="form-group">
-              <label htmlFor="host-date">Date &amp; Time</label>
+        {error && (
+          <div
+            style={{
+              marginBottom: 16,
+              padding: '10px 14px',
+              borderRadius: 12,
+              background: 'var(--danger-soft)',
+              border: '1px solid rgba(239,68,68,0.35)',
+              color: '#fca5a5',
+              fontSize: '0.84rem',
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>
+                Event Title
+              </label>
               <input
-                id="host-date"
-                type="datetime-local"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
+                className="sl-input"
+                type="text"
+                required
+                placeholder="e.g. Hyderabad Synthwave Festival"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
               />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="host-category">Category</label>
-              <select
-                id="host-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>
+                Category
+              </label>
+              <select className="sl-select" value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -169,45 +157,112 @@ export default function CreateEventPage({ token, onCreated, notify }) {
             </div>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="host-capacity">Total Seat Capacity</label>
-            <input
-              id="host-capacity"
-              type="number"
-              min="1"
-              step="1"
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              required
-            />
-            <div className="filter-chips" style={{ marginTop: '0.45rem' }}>
-              {QUICK_CAPACITIES.map((qty) => (
-                <button
-                  key={qty}
-                  type="button"
-                  className={`chip-btn ${Number(capacity) === qty ? 'active' : ''}`}
-                  onClick={() => setCapacity(qty)}
-                >
-                  {qty} seats
-                </button>
-              ))}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>
+                <MapPin size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                Venue & City
+              </label>
+              <input
+                className="sl-input"
+                type="text"
+                required
+                placeholder="City / Hall"
+                value={venue}
+                onChange={(e) => setVenue(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>
+                <Calendar size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                Date & Showtime
+              </label>
+              <input
+                className="sl-input"
+                type="text"
+                placeholder="2026-12-28 • 19:30"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+              />
             </div>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="host-desc">Description</label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>
+                <IndianRupee size={13} style={{ verticalAlign: '-2px', marginRight: 3 }} />
+                Ticket Price (₹ — set 0 for Free)
+              </label>
+              <input
+                className="sl-input"
+                type="number"
+                min={0}
+                max={100000}
+                value={ticketPrice}
+                onChange={(e) => setTicketPrice(e.target.value)}
+              />
+              <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                {QUICK_PRICES.map((pr) => (
+                  <button
+                    key={pr}
+                    type="button"
+                    className={`city-chip ${Number(ticketPrice) === pr ? 'active' : ''}`}
+                    onClick={() => setTicketPrice(pr)}
+                  >
+                    {pr === 0 ? 'Free (₹0)' : `₹${pr}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>
+                Total Seat Capacity
+              </label>
+              <input
+                className="sl-input"
+                type="number"
+                min={1}
+                max={10000}
+                required
+                value={totalCapacity}
+                onChange={(e) => setTotalCapacity(e.target.value)}
+              />
+              <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                {QUICK_CAPACITIES.map((cap) => (
+                  <button
+                    key={cap}
+                    type="button"
+                    className={`city-chip ${Number(totalCapacity) === cap ? 'active' : ''}`}
+                    onClick={() => setTotalCapacity(cap)}
+                  >
+                    {cap} seats
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>
+              Event Description
+            </label>
             <textarea
-              id="host-desc"
+              className="sl-input"
               rows={3}
-              placeholder="Highlights, entry instructions, or seating notes..."
+              placeholder="Highlights, seating tiers, or entry guidelines..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
-          <button type="submit" className="btn btn-cobalt btn-full" disabled={submitting}>
-            {submitting ? 'Publishing Event...' : 'Publish Event'}
-          </button>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button type="submit" className="btn btn-emerald" disabled={submitting}>
+              <PlusCircle size={16} />
+              {submitting ? 'Publishing Event...' : 'Publish Live Event'}
+            </button>
+          </div>
         </form>
       </div>
     </div>
