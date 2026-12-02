@@ -6,6 +6,8 @@
   --bg-card: rgba(17, 25, 42, 0.72);
   --bg-card-solid: #101827;
   --bg-input: rgba(9, 13, 22, 0.85);
+  --bg-inset: rgba(9, 13, 22, 0.75);
+  --modal-bg: linear-gradient(160deg, rgba(16, 26, 44, 0.96), rgba(9, 13, 22, 0.98));
   --border: rgba(148, 163, 184, 0.14);
   --border-glow: rgba(16, 185, 129, 0.36);
   --border-cyan: rgba(6, 182, 212, 0.38);
@@ -34,6 +36,104 @@
   --font-mono: 'JetBrains Mono', monospace;
 
   --shadow-glass: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='light'] {
+  --bg: #f3f7fc;
+  --bg-surface: rgba(255, 255, 255, 0.9);
+  --bg-card: rgba(255, 255, 255, 0.92);
+  --bg-card-solid: #ffffff;
+  --bg-input: #f8fafc;
+  --bg-inset: #eef3fa;
+  --modal-bg: #ffffff;
+  --border: rgba(15, 23, 42, 0.12);
+  --border-glow: rgba(5, 150, 105, 0.34);
+  --border-cyan: rgba(8, 145, 178, 0.36);
+
+  --text: #0f172a;
+  --text-soft: #334155;
+  --text-muted: #64748b;
+
+  --emerald: #059669;
+  --emerald-bright: #059669;
+  --emerald-soft: rgba(5, 150, 105, 0.12);
+  --emerald-glow: rgba(5, 150, 105, 0.28);
+
+  --cyan: #0891b2;
+  --cyan-bright: #0891b2;
+  --cyan-soft: rgba(8, 145, 178, 0.12);
+  --cyan-glow: rgba(8, 145, 178, 0.25);
+
+  --amber: #d97706;
+  --amber-soft: rgba(217, 119, 6, 0.12);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+
+  --shadow-glass: 0 14px 36px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme='light'] body {
+  background-image:
+    radial-gradient(980px 540px at 8% -5%, rgba(16, 185, 129, 0.12), transparent 58%),
+    radial-gradient(880px 520px at 94% 4%, rgba(6, 182, 212, 0.12), transparent 56%);
+}
+
+[data-theme='light'] .sl-navbar {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme='light'] .btn-glass,
+[data-theme='light'] .chip-pill,
+[data-theme='light'] .icon-btn {
+  background: #ffffff;
+  color: var(--text-soft);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+[data-theme='light'] .chip-pill.active {
+  background: rgba(5, 150, 105, 0.12);
+  border-color: var(--emerald);
+  color: var(--emerald);
+}
+
+[data-theme='light'] .hold-status-pill {
+  background: rgba(5, 150, 105, 0.1);
+  border-color: rgba(5, 150, 105, 0.3);
+}
+
+[data-theme='light'] .auth-split,
+[data-theme='light'] .auth-right,
+[data-theme='light'] .modal-card,
+[data-theme='light'] .tester-drawer {
+  background: #ffffff;
+}
+
+[data-theme='light'] .seat-grid-card {
+  background: radial-gradient(circle at 50% 10%, rgba(16, 185, 129, 0.1), #f1f5f9 68%);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+[data-theme='light'] .ev-progress {
+  background: #e2e8f0;
+}
+
+[data-theme='light'] .btn-danger-glass {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+[data-theme='light'] .stage-preview-card,
+[data-theme='light'] .stage-callout,
+[data-theme='light'] .auth-left,
+[data-theme='light'] .ev-banner {
+  color: #f8fafc;
+}
+
+[data-theme='light'] .auth-left .sl-brand-text,
+[data-theme='light'] .stage-preview-card .text-muted-light {
+  color: #f8fafc;
 }
 
 *,

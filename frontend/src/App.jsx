@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Lock, LogOut, Zap } from './components/Icons';
+import { Lock, LogOut, Moon, Sun, Zap } from './components/Icons';
 import { API_URL, api } from './api';
 import LandingPage from './components/LandingPage';
 import AuthPage from './components/AuthPage';
@@ -17,6 +17,7 @@ import ModalErrorBoundary from './components/ModalErrorBoundary';
 const TOKEN_KEY = 'seatlock_token';
 const USER_KEY = 'seatlock_user';
 const BOOKMARKS_KEY = 'seatlock_bookmarks';
+const THEME_KEY = 'seatlock_theme';
 
 function makeUuid() {
   return crypto.randomUUID ? crypto.randomUUID() : `sl-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -34,6 +35,7 @@ export default function App() {
   });
 
   const [view, setView] = useState('landing'); // 'landing' | 'events' | 'saved' | 'auth' | 'bookings' | 'organizer'
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || 'dark');
   const [authTab, setAuthTab] = useState('login');
   const [searchSeed, setSearchSeed] = useState('');
   const [citySeed, setCitySeed] = useState('All Cities');
@@ -128,6 +130,11 @@ export default function App() {
   const refreshAll = useCallback(async () => {
     await Promise.all([loadPublic(), loadPrivate()]);
   }, [loadPublic, loadPrivate]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem(THEME_KEY, theme);
+  }, [theme]);
 
   useEffect(() => {
     refreshAll();
@@ -351,7 +358,8 @@ export default function App() {
             padding: '11px 16px',
             borderRadius: 14,
             borderColor: toast.tone === 'error' ? '#ef4444' : '#10b981',
-            background: toast.tone === 'error' ? 'rgba(127, 29, 29, 0.92)' : 'rgba(11, 20, 34, 0.95)',
+            background: toast.tone === 'error' ? 'rgba(127, 29, 29, 0.94)' : 'var(--bg-card-solid)',
+            color: toast.tone === 'error' ? '#fef2f2' : 'var(--text)',
             fontSize: '0.84rem',
             fontWeight: 600,
           }}
@@ -438,6 +446,17 @@ export default function App() {
                 </span>
               )}
               <span className="pulse-dot" />
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-glass btn-sm"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label="Toggle light or dark mode"
+            >
+              {theme === 'dark' ? <Sun size={14} color="#fbbf24" /> : <Moon size={14} color="#0891b2" />}
+              <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
             </button>
 
             <button

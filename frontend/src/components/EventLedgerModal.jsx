@@ -108,7 +108,7 @@ export default function EventLedgerModal({ event, onClose }) {
                 style={{
                   padding: '9px 12px',
                   borderRadius: 10,
-                  background: 'rgba(9,13,22,0.72)',
+                  background: 'var(--bg-inset)',
                   border: '1px solid var(--border)',
                   display: 'flex',
                   justifyContent: 'space-between',

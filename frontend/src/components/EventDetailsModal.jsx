@@ -233,7 +233,7 @@ export default function EventDetailsModal({
               style={{
                 padding: 12,
                 borderRadius: 12,
-                background: 'rgba(9,13,22,0.78)',
+                background: 'var(--bg-inset)',
                 border: '1px solid var(--border)',
                 display: 'flex',
                 justifyContent: 'space-between',

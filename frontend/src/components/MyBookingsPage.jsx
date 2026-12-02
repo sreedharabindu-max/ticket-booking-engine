@@ -107,7 +107,7 @@ export default function MyBookingsPage({
                 style={{
                   padding: 14,
                   borderRadius: 14,
-                  background: 'rgba(9, 13, 22, 0.72)',
+                  background: 'var(--bg-inset)',
                   border: '1px solid rgba(245, 158, 11, 0.25)',
                   display: 'flex',
                   flexWrap: 'wrap',
@@ -184,7 +184,7 @@ export default function MyBookingsPage({
                   style={{
                     padding: 15,
                     borderRadius: 14,
-                    background: 'rgba(9, 13, 22, 0.72)',
+                    background: 'var(--bg-inset)',
                     border: '1px solid rgba(16, 185, 129, 0.25)',
                     display: 'flex',
                     flexWrap: 'wrap',
@@ -271,7 +271,7 @@ export default function MyBookingsPage({
                     style={{
                       padding: '10px 12px',
                       borderRadius: 10,
-                      background: 'rgba(9,13,22,0.72)',
+                      background: 'var(--bg-inset)',
                       display: 'flex',
                       justifyContent: 'space-between',
                       fontSize: '0.8rem',
@@ -289,7 +289,7 @@ export default function MyBookingsPage({
                     style={{
                       padding: '10px 12px',
                       borderRadius: 10,
-                      background: 'rgba(9,13,22,0.72)',
+                      background: 'var(--bg-inset)',
                       display: 'flex',
                       justifyContent: 'space-between',
                       fontSize: '0.8rem',

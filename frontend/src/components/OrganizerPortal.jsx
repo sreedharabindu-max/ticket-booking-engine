@@ -351,7 +351,7 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
                   style={{
                     padding: '10px 14px',
                     borderRadius: 12,
-                    background: 'rgba(9,13,22,0.74)',
+                    background: 'var(--bg-inset)',
                     border: `1px solid ${tier.on ? 'rgba(16,185,129,0.4)' : 'var(--border)'}`,
                     display: 'flex',
                     justifyContent: 'space-between',

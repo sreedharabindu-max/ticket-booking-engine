@@ -68,7 +68,7 @@ export default function ActiveHoldModal({
         className="modal-card"
         style={{
           maxWidth: 480,
-          background: 'linear-gradient(160deg, rgba(16, 26, 44, 0.96), rgba(9, 13, 22, 0.98))',
+          background: 'var(--modal-bg)',
           borderColor: isExpired ? 'rgba(239, 68, 68, 0.5)' : 'rgba(16, 185, 129, 0.45)',
         }}
       >
@@ -151,7 +151,7 @@ export default function ActiveHoldModal({
           style={{
             padding: '10px 14px',
             borderRadius: 12,
-            background: 'rgba(9, 13, 22, 0.72)',
+            background: 'var(--bg-inset)',
             border: '1px solid var(--border)',
             marginBottom: 12,
             fontSize: '0.84rem',
@@ -184,7 +184,7 @@ export default function ActiveHoldModal({
                     padding: '9px 6px',
                     borderRadius: 11,
                     border: active ? '1px solid var(--emerald)' : '1px solid var(--border)',
-                    background: active ? 'rgba(16, 185, 129, 0.16)' : 'rgba(9, 13, 22, 0.72)',
+                    background: active ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-inset)',
                     color: active ? 'var(--emerald-bright)' : 'var(--text-soft)',
                     fontSize: '0.75rem',
                     fontWeight: 700,
@@ -234,7 +234,7 @@ export default function ActiveHoldModal({
           style={{
             padding: 12,
             borderRadius: 14,
-            background: 'rgba(9, 13, 22, 0.75)',
+            background: 'var(--bg-inset)',
             border: '1px solid var(--border)',
             marginBottom: 10,
             fontSize: '0.83rem',
