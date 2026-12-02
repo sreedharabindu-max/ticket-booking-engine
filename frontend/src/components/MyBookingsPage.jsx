@@ -1,6 +1,67 @@
 import React, { useState } from 'react';
-import { ChevronDown, Clock, QrCode, RefreshCw, Ticket, Zap } from './Icons';
+import { CalendarPlus, ChevronDown, Clock, QrCode, RefreshCw, Send, Ticket, Zap } from './Icons';
 import CountdownTimer from './CountdownTimer';
+import { downloadEventIcs, formatLocalDateTime } from '../utils/dateFormat';
+
+function ActiveHoldRow({ hold, busyId, onExtendHold, onCancelHold, onOpenHoldModal, onRefresh }) {
+  const [secondsLeft, setSecondsLeft] = useState(120);
+  const canExtend = secondsLeft > 0 && secondsLeft < 30 && Number(hold.extended_count || 0) === 0;
+
+  return (
+    <div
+      style={{
+        padding: 14,
+        borderRadius: 14,
+        background: 'var(--bg-inset)',
+        border: '1px solid rgba(245, 158, 11, 0.25)',
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+      }}
+    >
+      <div>
+        <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>{hold.event_name}</div>
+        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
+          Hold ID: <span className="mono">{String(hold.id).slice(0, 12)}</span> • {hold.seats_count} seat(s) •{' '}
+          {formatLocalDateTime(hold.event_date)} • Time Left:{' '}
+          <span className="mono" style={{ color: 'var(--amber)', fontWeight: 800 }}>
+            <CountdownTimer expiresAt={hold.expires_at} onTick={setSecondsLeft} onExpire={onRefresh} />
+          </span>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {canExtend && (
+          <button
+            type="button"
+            className="btn btn-glass btn-sm"
+            disabled={busyId === hold.id}
+            onClick={() => onExtendHold(hold)}
+          >
+            <RefreshCw size={13} /> Extend Hold (+60s)
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-danger-glass btn-sm"
+          disabled={busyId === hold.id}
+          onClick={() => onCancelHold(hold)}
+        >
+          Release Hold
+        </button>
+        <button
+          type="button"
+          className="btn btn-aurora btn-sm"
+          disabled={busyId === hold.id || secondsLeft <= 0}
+          onClick={() => onOpenHoldModal(hold)}
+        >
+          Confirm
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function MyBookingsPage({
   activeHolds,
@@ -11,16 +72,36 @@ export default function MyBookingsPage({
   onCancelHold,
   onExtendHold,
   onCancelBooking,
+  onTransferBooking,
   onOpenTicket,
   onOpenTesterDrawer,
   onRefresh,
   busyId,
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [transferringId, setTransferringId] = useState(null);
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [transferError, setTransferError] = useState('');
+  const [transferBusy, setTransferBusy] = useState(false);
+
+  async function handleTransferSubmit(e, bookingId) {
+    e.preventDefault();
+    if (!onTransferBooking || !recipientEmail.trim()) return;
+    setTransferError('');
+    setTransferBusy(true);
+    try {
+      await onTransferBooking(bookingId, recipientEmail.trim());
+      setTransferringId(null);
+      setRecipientEmail('');
+    } catch (err) {
+      setTransferError(err.message || 'Transfer failed');
+    } finally {
+      setTransferBusy(false);
+    }
+  }
 
   return (
     <div className="sl-container">
-      {/* Top Header + Tester Drawer Launcher */}
       <div
         style={{
           display: 'flex',
@@ -36,7 +117,7 @@ export default function MyBookingsPage({
             My Bookings & Active Seat Locks
           </h1>
           <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)' }}>
-            Manage 120s holds, view boarding-pass QR tickets, or cancel confirmed seats atomically (G4).
+            Manage 120s holds, download calendar invites, transfer tickets safely (G4), or cancel seats atomically.
           </p>
         </div>
         {onOpenTesterDrawer && (
@@ -46,7 +127,7 @@ export default function MyBookingsPage({
         )}
       </div>
 
-      {/* Summary Counters (Active Holds, Confirmed Bookings, Cancelled) */}
+      {/* Summary Counters */}
       <div
         style={{
           display: 'grid',
@@ -92,7 +173,7 @@ export default function MyBookingsPage({
               Active Holds ({activeHolds.length})
             </h2>
           </div>
-          <span className="badge-pill badge-amber mono">G2 • 120s TTL</span>
+          <span className="badge-pill badge-amber mono">G2 • Extendable under 30s</span>
         </div>
 
         {activeHolds.length === 0 ? (
@@ -102,57 +183,15 @@ export default function MyBookingsPage({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {activeHolds.map((hold) => (
-              <div
+              <ActiveHoldRow
                 key={hold.id}
-                style={{
-                  padding: 14,
-                  borderRadius: 14,
-                  background: 'var(--bg-inset)',
-                  border: '1px solid rgba(245, 158, 11, 0.25)',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>{hold.event_name}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                    Hold ID: <span className="mono">{String(hold.id).slice(0, 12)}</span> • {hold.seats_count} seat(s) •
-                    Time Left:{' '}
-                    <span className="mono" style={{ color: 'var(--amber)', fontWeight: 800 }}>
-                      <CountdownTimer expiresAt={hold.expires_at} onExpire={onRefresh} />
-                    </span>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-glass btn-sm"
-                    disabled={busyId === hold.id}
-                    onClick={() => onExtendHold(hold)}
-                  >
-                    <RefreshCw size={13} /> +60s
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger-glass btn-sm"
-                    disabled={busyId === hold.id}
-                    onClick={() => onCancelHold(hold)}
-                  >
-                    Release Hold
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-aurora btn-sm"
-                    disabled={busyId === hold.id}
-                    onClick={() => onOpenHoldModal(hold)}
-                  >
-                    Confirm
-                  </button>
-                </div>
-              </div>
+                hold={hold}
+                busyId={busyId}
+                onExtendHold={onExtendHold}
+                onCancelHold={onCancelHold}
+                onOpenHoldModal={onOpenHoldModal}
+                onRefresh={onRefresh}
+              />
             ))}
           </div>
         )}
@@ -178,6 +217,9 @@ export default function MyBookingsPage({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {confirmedBookings.map((b) => {
               const totalPaid = Number(b.ticket_price || 0) * Number(b.seats_count || 1);
+              const checkedIn = Boolean(b.checked_in_at);
+              const isTransferOpen = transferringId === b.id;
+
               return (
                 <div
                   key={b.id}
@@ -187,45 +229,116 @@ export default function MyBookingsPage({
                     background: 'var(--bg-inset)',
                     border: '1px solid rgba(16, 185, 129, 0.25)',
                     display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
+                    flexDirection: 'column',
+                    gap: 10,
                   }}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: '1rem' }}>{b.event_name}</strong>
-                      <span className="badge-pill badge-emerald" style={{ fontSize: '0.68rem' }}>
-                        CONFIRMED
-                      </span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '1rem' }}>{b.event_name}</strong>
+                        <span
+                          className={`badge-pill ${checkedIn ? 'badge-cyan' : 'badge-emerald'}`}
+                          style={{ fontSize: '0.68rem' }}
+                        >
+                          {checkedIn ? 'CHECKED IN' : 'CONFIRMED'}
+                        </span>
+                      </div>
+                      <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--cyan-bright)' }}>
+                        Booking ID: {b.id} • Hold ID: {b.hold_id || '—'}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        {formatLocalDateTime(b.event_date)} • {b.seats_count} seat(s) •{' '}
+                        {b.event_venue || b.venue || 'Main Auditorium'} •{' '}
+                        {totalPaid > 0 ? `₹${totalPaid.toLocaleString('en-IN')}` : 'Free Pass'}
+                      </div>
                     </div>
-                    <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--cyan-bright)' }}>
-                      Booking ID: {b.id} • Hold ID: {b.hold_id || '—'}
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                      Seats: {b.seats_count} seat(s) • {b.venue || 'Main Auditorium'} •{' '}
-                      {totalPaid > 0 ? `₹${totalPaid.toLocaleString('en-IN')}` : 'Free Pass'}
+
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-aurora btn-sm"
+                        onClick={() => onOpenTicket(b)}
+                      >
+                        <QrCode size={14} /> View QR E-Ticket Pass
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-glass btn-sm"
+                        onClick={() =>
+                          downloadEventIcs({
+                            name: b.event_name,
+                            venue: b.event_venue || b.venue,
+                            event_date: b.event_date,
+                          })
+                        }
+                      >
+                        <CalendarPlus size={14} /> Add to Calendar (.ics)
+                      </button>
+                      {!checkedIn && onTransferBooking && (
+                        <button
+                          type="button"
+                          className="btn btn-glass btn-sm"
+                          onClick={() => {
+                            setTransferError('');
+                            setTransferringId(isTransferOpen ? null : b.id);
+                          }}
+                        >
+                          <Send size={13} /> Transfer
+                        </button>
+                      )}
+                      {!checkedIn && (
+                        <button
+                          type="button"
+                          className="btn btn-danger-glass btn-sm"
+                          disabled={busyId === b.id}
+                          onClick={() => onCancelBooking(b.id)}
+                        >
+                          {busyId === b.id ? 'Cancelling...' : 'Cancel Booking'}
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn btn-aurora btn-sm"
-                      onClick={() => onOpenTicket(b)}
+                  {isTransferOpen && (
+                    <form
+                      onSubmit={(e) => handleTransferSubmit(e, b.id)}
+                      style={{
+                        paddingTop: 10,
+                        borderTop: '1px solid var(--border)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        alignItems: 'center',
+                      }}
                     >
-                      <QrCode size={14} /> View QR E-Ticket Pass
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger-glass btn-sm"
-                      disabled={busyId === b.id}
-                      onClick={() => onCancelBooking(b.id)}
-                    >
-                      {busyId === b.id ? 'Cancelling...' : 'Cancel Booking'}
-                    </button>
-                  </div>
+                      <input
+                        className="sl-input"
+                        style={{ flex: '1 1 240px', padding: '8px 12px', fontSize: '0.82rem' }}
+                        type="email"
+                        required
+                        placeholder="Recipient registered email (e.g. friend@gmail.com)"
+                        value={recipientEmail}
+                        onChange={(e) => setRecipientEmail(e.target.value)}
+                      />
+                      <button type="submit" className="btn btn-aurora btn-sm" disabled={transferBusy}>
+                        {transferBusy ? 'Transferring...' : 'Confirm Transfer'}
+                      </button>
+                      {transferError && (
+                        <span style={{ fontSize: '0.78rem', color: '#fca5a5', width: '100%' }}>
+                          {transferError}
+                        </span>
+                      )}
+                    </form>
+                  )}
                 </div>
               );
             })}
@@ -233,7 +346,7 @@ export default function MyBookingsPage({
         )}
       </div>
 
-      {/* Collapsible Expired Hold & Cancelled History */}
+      {/* Collapsible History */}
       <div className="glass-panel">
         <button
           type="button"

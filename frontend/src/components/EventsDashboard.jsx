@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, Calendar, Check, Clock, Heart, MapPin, Search, ShieldCheck, Sparkles, Ticket } from './Icons';
+import { Bell, Calendar, Check, Clock, Copy, Heart, MapPin, Search, ShieldCheck, Sparkles, Ticket } from './Icons';
 import { EVENT_CATEGORIES, FILTER_CITIES, inferEventCategory, inferEventCity } from '../utils/eventMetadata';
+import { buildEventShareUrl, formatLocalDateTime } from '../utils/dateFormat';
 
 const CITIES = FILTER_CITIES;
 const CATEGORIES = ['All', ...EVENT_CATEGORIES];
@@ -32,6 +33,20 @@ export default function EventsDashboard({
   const [city, setCity] = useState(initialCity || 'All Cities');
   const [category, setCategory] = useState('All');
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
+
+  async function copyEventLink(evId) {
+    try {
+      const shareUrl = buildEventShareUrl(evId);
+      if (shareUrl && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      setCopiedId(evId);
+      setTimeout(() => setCopiedId((c) => (c === evId ? null : c)), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   useEffect(() => {
     setSearch(initialQuery || '');
@@ -305,7 +320,7 @@ export default function EventsDashboard({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', color: '#e2e8f0' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                       <Calendar size={12} color="var(--cyan-bright)" />
-                      {ev.event_date || 'Upcoming Live'}
+                      {formatLocalDateTime(ev.event_date)}
                     </span>
                     <span>By {ev.organizer_name || 'SeatLock'}</span>
                   </div>
@@ -361,13 +376,13 @@ export default function EventsDashboard({
                     </span>
                   </div>
 
-                  {/* Primary Action CTA */}
-                  <div style={{ marginTop: 'auto' }}>
+                  {/* Primary Action CTA + Share Link */}
+                  <div style={{ marginTop: 'auto', display: 'flex', gap: 8 }}>
                     {soldOut ? (
                       <button
                         type="button"
                         className={`btn ${isWaitlisted ? 'btn-danger-glass' : 'btn-cyan-solid'}`}
-                        style={{ width: '100%' }}
+                        style={{ flex: 1 }}
                         onClick={() => onToggleWaitlist(ev)}
                       >
                         <Sparkles size={15} />
@@ -377,12 +392,21 @@ export default function EventsDashboard({
                       <button
                         type="button"
                         className="btn btn-aurora"
-                        style={{ width: '100%' }}
+                        style={{ flex: 1 }}
                         onClick={() => onOpenDetails(ev)}
                       >
                         Reserve / Hold Seats
                       </button>
                     )}
+                    <button
+                      type="button"
+                      className="btn btn-glass btn-sm"
+                      title="Copy Event Link"
+                      onClick={() => copyEventLink(ev.id)}
+                    >
+                      {copiedId === ev.id ? <Check size={14} color="var(--emerald-bright)" /> : <Copy size={14} />}
+                      <span>{copiedId === ev.id ? 'Copied' : 'Share'}</span>
+                    </button>
                   </div>
                 </div>
               </article>

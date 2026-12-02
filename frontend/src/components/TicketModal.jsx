@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, Printer, Ticket, X } from './Icons';
+import { CalendarPlus, Check, Copy, Printer, Send, Ticket, X } from './Icons';
+import { downloadEventIcs, formatLocalDateTime } from '../utils/dateFormat';
 
 function ScannableQrSvg({ seed }) {
   const cells = useMemo(() => {
@@ -50,21 +51,29 @@ export default function TicketModal({
   onClose,
   onOpenMyBookings,
   onCancelBooking,
+  onTransferBooking,
   cancelling = false,
 }) {
   const [savedToast, setSavedToast] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transferErr, setTransferErr] = useState('');
 
   if (!booking) return null;
+
+  const isCheckedIn = Boolean(booking.checked_in_at);
 
   function savePassJson() {
     const content = JSON.stringify(
       {
         platform: 'SeatLock',
-        status: 'CONFIRMED',
+        status: isCheckedIn ? 'CHECKED IN' : booking.status || 'CONFIRMED',
         booking_id: booking.id,
         hold_id: booking.hold_id,
         event: booking.event_name,
-        venue: booking.venue,
+        venue: booking.event_venue || booking.venue,
+        event_date: booking.event_date,
         seats: booking.seats_count,
         holder: user?.name || 'Verified Attendee',
       },
@@ -82,9 +91,26 @@ export default function TicketModal({
     setTimeout(() => setSavedToast(false), 1800);
   }
 
+  async function submitTransfer(e) {
+    e.preventDefault();
+    if (!onTransferBooking || !recipientEmail.trim()) return;
+    setTransferErr('');
+    setTransferBusy(true);
+    try {
+      await onTransferBooking(booking.id, recipientEmail.trim());
+      setTransferOpen(false);
+      setRecipientEmail('');
+      onClose();
+    } catch (err) {
+      setTransferErr(err.message || 'Transfer failed');
+    } finally {
+      setTransferBusy(false);
+    }
+  }
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" style={{ maxWidth: 500 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-card" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h3 className="display-font" style={{ margin: 0, fontSize: '1.2rem' }}>
             QR E-Ticket Pass
@@ -99,7 +125,7 @@ export default function TicketModal({
           <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: 18, alignItems: 'center' }}>
             <ScannableQrSvg seed={booking.id} />
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.84rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.83rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ color: '#475569', fontWeight: 600 }}>Status:</span>
                 <span
@@ -109,13 +135,13 @@ export default function TicketModal({
                     gap: 6,
                     padding: '3px 10px',
                     borderRadius: 999,
-                    background: '#064e3b',
-                    color: '#34d399',
+                    background: isCheckedIn ? '#0e7490' : '#064e3b',
+                    color: isCheckedIn ? '#cffafe' : '#34d399',
                     fontSize: '0.72rem',
                     fontWeight: 800,
                   }}
                 >
-                  ● CONFIRMED
+                  {isCheckedIn ? '✓ CHECKED IN' : '● CONFIRMED'}
                 </span>
               </div>
               <div>
@@ -124,6 +150,10 @@ export default function TicketModal({
               </div>
               <div>
                 <span style={{ color: '#475569' }}>Event:</span> <strong>{booking.event_name}</strong>
+              </div>
+              <div>
+                <span style={{ color: '#475569' }}>When:</span>{' '}
+                <strong>{formatLocalDateTime(booking.event_date)}</strong>
               </div>
               <div>
                 <span style={{ color: '#475569' }}>Seats:</span>{' '}
@@ -143,23 +173,45 @@ export default function TicketModal({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
-          <button type="button" className="btn btn-emerald-solid" onClick={() => window.print()}>
-            <Printer size={15} /> Print E-Ticket
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 14 }}>
+          <button type="button" className="btn btn-emerald-solid btn-sm" onClick={() => window.print()}>
+            <Printer size={14} /> Print
           </button>
-          <button type="button" className="btn btn-cyan-solid" onClick={savePassJson}>
-            {savedToast ? <Check size={15} /> : <Copy size={15} />}
-            {savedToast ? 'Pass Saved!' : 'Save Pass'}
+          <button type="button" className="btn btn-cyan-solid btn-sm" onClick={savePassJson}>
+            {savedToast ? <Check size={14} /> : <Copy size={14} />}
+            {savedToast ? 'Saved!' : 'Save Pass'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-glass btn-sm"
+            onClick={() =>
+              downloadEventIcs({
+                name: booking.event_name,
+                venue: booking.event_venue || booking.venue,
+                event_date: booking.event_date,
+              })
+            }
+          >
+            <CalendarPlus size={14} /> Add to Calendar (.ics)
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 8 }}>
           {onOpenMyBookings && (
             <button type="button" className="btn btn-glass btn-sm" onClick={onOpenMyBookings}>
-              <Ticket size={14} /> Open My Bookings
+              <Ticket size={14} /> My Bookings
             </button>
           )}
-          {onCancelBooking && (
+          {onTransferBooking && !isCheckedIn && booking.status === 'CONFIRMED' && (
+            <button
+              type="button"
+              className="btn btn-glass btn-sm"
+              onClick={() => setTransferOpen((o) => !o)}
+            >
+              <Send size={13} /> Transfer Ticket
+            </button>
+          )}
+          {onCancelBooking && !isCheckedIn && booking.status === 'CONFIRMED' && (
             <button
               type="button"
               className="btn btn-danger-glass btn-sm"
@@ -170,6 +222,44 @@ export default function TicketModal({
             </button>
           )}
         </div>
+
+        {/* Inline G4 Ownership Ticket Transfer Form */}
+        {transferOpen && (
+          <form
+            onSubmit={submitTransfer}
+            style={{
+              marginTop: 12,
+              padding: 12,
+              borderRadius: 12,
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--cyan-bright)' }}>
+              Transfer Confirmed Ticket (G4 Owner Verification)
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                className="sl-input"
+                style={{ padding: '8px 12px', fontSize: '0.82rem' }}
+                type="email"
+                required
+                placeholder="Recipient registered email..."
+                value={recipientEmail}
+                onChange={(e) => setRecipientEmail(e.target.value)}
+              />
+              <button type="submit" className="btn btn-aurora btn-sm" disabled={transferBusy}>
+                {transferBusy ? 'Sending...' : 'Transfer'}
+              </button>
+            </div>
+            {transferErr && (
+              <div style={{ fontSize: '0.76rem', color: '#fca5a5' }}>{transferErr}</div>
+            )}
+          </form>
+        )}
       </div>
     </div>
   );

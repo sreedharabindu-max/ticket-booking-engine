@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Check, Download, IndianRupee, MapPin, PlusCircle, ShieldCheck, Sparkles } from './Icons';
 import { EVENT_CATEGORIES, HOST_CITIES } from '../utils/eventMetadata';
+import { api } from '../api';
+import { formatLocalDateTime } from '../utils/dateFormat';
 
 const PRESET_CAPACITIES = [10, 25, 50, 100];
 const CATEGORIES = EVENT_CATEGORIES;
 
-export default function OrganizerPortal({ events, bookings = [], onCreateEvent, onOpenEventLedger }) {
+export default function OrganizerPortal({ events, bookings = [], token, onCreateEvent, onOpenEventLedger }) {
   const [name, setName] = useState('');
   const [city, setCity] = useState('Hyderabad');
   const [venue, setVenue] = useState('HICC Novotel Arena');
@@ -19,6 +21,44 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
   const [vipTierEnabled, setVipTierEnabled] = useState(true);
   const [stdTierEnabled, setStdTierEnabled] = useState(true);
   const [ecoTierEnabled, setEcoTierEnabled] = useState(false);
+
+  const [selectedEventId, setSelectedEventId] = useState(events[0]?.id || '');
+  const [eventReport, setEventReport] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+
+  useEffect(() => {
+    if (!selectedEventId && events.length > 0) {
+      setSelectedEventId(events[0].id);
+    }
+  }, [events, selectedEventId]);
+
+  useEffect(() => {
+    if (!token || !selectedEventId) {
+      setEventReport(null);
+      return;
+    }
+    let active = true;
+    setReportLoading(true);
+    api
+      .getEventBookings(token, selectedEventId)
+      .then((res) => {
+        if (active) setEventReport(res);
+      })
+      .catch(() => {
+        if (active) setEventReport(null);
+      })
+      .finally(() => {
+        if (active) setReportLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, selectedEventId, events]);
+
+  const selectedEvent = useMemo(
+    () => events.find((e) => e.id === selectedEventId) || events[0] || null,
+    [events, selectedEventId]
+  );
 
   const totals = useMemo(() => {
     const capacity = events.reduce((s, e) => s + Number(e.total_capacity || 0), 0);
@@ -62,46 +102,63 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
     }
   }
 
-  function exportAttendeesCsv() {
+  function exportSelectedEventBookingsCsv() {
+    const targetName = selectedEvent?.name || 'All Events';
+    const unitPrice = Number(selectedEvent?.ticket_price || 0);
+    const reportRows = eventReport?.bookings || [];
+
     const rows = [
-      ['Event', 'Venue', 'Capacity', 'Available', 'Held', 'Booked', 'Ticket Price', 'G5 Reconciled'],
-      ...events.map((e) => {
-        const cap = Number(e.total_capacity || 0);
-        const av = Number(e.available_seats || 0);
-        const h = Number(e.active_holds || 0);
-        const b = Number(e.confirmed_bookings || 0);
-        return [
-          `"${(e.name || '').replace(/"/g, '""')}"`,
-          `"${(e.venue || '').replace(/"/g, '""')}"`,
-          cap,
-          av,
-          h,
-          b,
-          e.ticket_price || 0,
-          cap === av + h + b ? 'YES' : 'NO',
-        ];
-      }),
+      ['Event', targetName],
+      ['Booking ID', 'Hold ID', 'Attendee Name', 'Attendee Email', 'Seats', 'Ticket Value (INR)', 'Status', 'Checked In At', 'Created At'],
+      ...reportRows.map((r) => [
+        r.id,
+        r.hold_id || '',
+        `"${(r.attendee_name || '').replace(/"/g, '""')}"`,
+        `"${(r.attendee_email || 'Hidden').replace(/"/g, '""')}"`,
+        r.seats_count,
+        r.status === 'CONFIRMED' ? unitPrice * Number(r.seats_count || 1) : 0,
+        r.status,
+        r.checked_in_at || '',
+        r.created_at || '',
+      ]),
     ];
-    if (bookings.length > 0) {
-      rows.push([]);
-      rows.push(['Booking ID', 'Event', 'Seats', 'Status', 'Created At']);
-      bookings.forEach((b) =>
-        rows.push([b.id, `"${(b.event_name || '').replace(/"/g, '""')}"`, b.seats_count, b.status, b.created_at])
-      );
+
+    if (reportRows.length === 0 && bookings.length > 0) {
+      bookings
+        .filter((b) => !selectedEvent || b.event_id === selectedEvent.id)
+        .forEach((b) =>
+          rows.push([b.id, b.hold_id || '', 'Verified Holder', '', b.seats_count, unitPrice * (b.seats_count || 1), b.status, b.checked_in_at || '', b.created_at || ''])
+        );
     }
+
     const csv = rows.map((r) => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'seatlock-organizer-attendees.csv';
+    a.download = `seatlock-bookings-${targetName.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
 
+  const reportStats = eventReport?.stats || {
+    total_capacity: selectedEvent?.total_capacity || 0,
+    available_seats: selectedEvent?.available_seats || 0,
+    active_holds: selectedEvent?.active_holds || 0,
+    confirmed_seats: selectedEvent?.confirmed_bookings || 0,
+    checked_in_seats: 0,
+    gross_revenue:
+      Number(selectedEvent?.confirmed_bookings || 0) * Number(selectedEvent?.ticket_price || 0),
+  };
+
+  const occupancyPct =
+    reportStats.total_capacity > 0
+      ? Math.round((reportStats.confirmed_seats / reportStats.total_capacity) * 100)
+      : 0;
+
   return (
     <div className="sl-container">
-      {/* Summary Performance Bar (G5 Reconciliation — Matching Screenshot 6) */}
+      {/* Global Summary Performance Bar */}
       <div
         className="glass-panel"
         style={{
@@ -144,9 +201,92 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
         </span>
       </div>
 
-      {/* Main Split: Host an Event Centered Card + Tiered Pricing & Occupancy Chart */}
+      {/* Selected Event Sales, Holds & Revenue + Export Bookings (CSV) */}
+      {events.length > 0 && (
+        <div className="glass-panel" style={{ marginBottom: 22 }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              marginBottom: 16,
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, flex: 1 }}>
+              <span className="badge-pill badge-emerald">ORGANIZER SALES ANALYTICS</span>
+              <select
+                className="sl-select"
+                style={{ width: 'auto', minWidth: 260 }}
+                value={selectedEventId}
+                onChange={(e) => setSelectedEventId(e.target.value)}
+              >
+                {events.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.name} ({ev.confirmed_bookings}/{ev.total_capacity} sold)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              {selectedEvent && (
+                <button
+                  type="button"
+                  className="btn btn-glass btn-sm"
+                  onClick={() => onOpenEventLedger(selectedEvent)}
+                >
+                  <ShieldCheck size={14} /> Audit Ledger
+                </button>
+              )}
+              <button type="button" className="btn btn-cyan-solid btn-sm" onClick={exportSelectedEventBookingsCsv}>
+                <Download size={14} /> Export Bookings (CSV)
+              </button>
+            </div>
+          </div>
+
+          <div className="kpi-bar" style={{ marginBottom: 0 }}>
+            <div className="kpi-tile">
+              <div className="k-label">Confirmed Sold</div>
+              <div className="k-val" style={{ color: 'var(--emerald-bright)' }}>
+                {reportLoading ? '...' : reportStats.confirmed_seats}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                {occupancyPct}% of {reportStats.total_capacity} seats
+              </div>
+            </div>
+            <div className="kpi-tile">
+              <div className="k-label">Active 120s Holds</div>
+              <div className="k-val" style={{ color: 'var(--amber)' }}>
+                {reportLoading ? '...' : reportStats.active_holds}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Pending checkout locks</div>
+            </div>
+            <div className="kpi-tile">
+              <div className="k-label">Gross Revenue</div>
+              <div className="k-val" style={{ color: 'var(--cyan-bright)' }}>
+                ₹{Number(reportStats.gross_revenue || 0).toLocaleString('en-IN')}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                {reportStats.checked_in_seats} checked in at gate
+              </div>
+            </div>
+            <div className="kpi-tile">
+              <div className="k-label">Event Schedule</div>
+              <div style={{ fontWeight: 700, fontSize: '0.94rem', marginTop: 8 }}>
+                {formatLocalDateTime(selectedEvent?.event_date)}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                {selectedEvent?.venue}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Host Event Form & Tiered Pricing */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
-        {/* Host an Event Form Card */}
         <div className="glass-panel" style={{ padding: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <div>
@@ -157,9 +297,6 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
                 Publish Ticketed Event
               </h2>
             </div>
-            <button type="button" className="btn btn-cyan-solid btn-sm" onClick={exportAttendeesCsv}>
-              <Download size={14} /> Export Attendees (CSV)
-            </button>
           </div>
 
           {error && (
@@ -322,7 +459,7 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
           </form>
         </div>
 
-        {/* Tiered Pricing Manager & Live Occupancy Chart */}
+        {/* Tiered Pricing & Occupancy Chart */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="glass-panel">
             <h3 className="display-font" style={{ margin: '0 0 14px', fontSize: '1.14rem' }}>
@@ -372,7 +509,6 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
             </div>
           </div>
 
-          {/* Live Occupancy & Sales Velocity Chart */}
           <div className="glass-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h3 className="display-font" style={{ margin: 0, fontSize: '1.14rem' }}>
@@ -402,26 +538,6 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
                 points="24,78 70,58 116,64 162,38 208,46 254,24 300,15"
               />
             </svg>
-          </div>
-
-          {/* Quick G5 Ledger Access per Event */}
-          <div className="glass-panel">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <ShieldCheck size={16} color="var(--cyan-bright)" />
-              <strong style={{ fontSize: '0.94rem' }}>Event Ledger Inspector (G5)</strong>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {events.slice(0, 5).map((ev) => (
-                <button
-                  key={ev.id}
-                  type="button"
-                  className="chip-pill"
-                  onClick={() => onOpenEventLedger(ev)}
-                >
-                  {ev.name}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       </div>

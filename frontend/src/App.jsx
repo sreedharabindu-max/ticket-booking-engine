@@ -140,6 +140,20 @@ export default function App() {
     refreshAll();
   }, [refreshAll]);
 
+  // Support shareable ?event=<uuid> deep-links
+  useEffect(() => {
+    if (typeof window === 'undefined' || !events.length) return;
+    const sharedId = new URLSearchParams(window.location.search).get('event');
+    if (sharedId) {
+      const target = events.find((e) => e.id === sharedId);
+      if (target) {
+        setView('events');
+        setSelectedEvent(target);
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    }
+  }, [events]);
+
   // Real-time inventory SSE sync
   useEffect(() => {
     const es = new EventSource(`${API_URL}/api/events/stream`);
@@ -279,7 +293,9 @@ export default function App() {
     try {
       const updated = await api.extendHold(token, hold.id);
       if (activeHoldModal?.id === hold.id) {
-        setActiveHoldModal((prev) => (prev ? { ...prev, expires_at: updated.expires_at } : null));
+        setActiveHoldModal((prev) =>
+          prev ? { ...prev, expires_at: updated.expires_at, extended_count: updated.extended_count ?? 1 } : null
+        );
       }
       showToast('Hold extended by +60 seconds (G2)');
       await refreshAll();
@@ -303,6 +319,13 @@ export default function App() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function handleTransferBooking(bookingId, recipientEmail) {
+    if (!token) return;
+    const res = await api.transferBooking(token, bookingId, recipientEmail);
+    showToast(`Ticket transferred to ${res.transferred_to?.email || recipientEmail} (G4 verified)`);
+    await refreshAll();
   }
 
   async function handleToggleWaitlist(ev) {
@@ -571,6 +594,7 @@ export default function App() {
           onCancelHold={handleCancelHold}
           onExtendHold={handleExtendHold}
           onCancelBooking={handleCancelBooking}
+          onTransferBooking={handleTransferBooking}
           onOpenTicket={(b) => setTicketModal(b)}
           onOpenTesterDrawer={() => setTesterOpen(true)}
           onRefresh={refreshAll}
@@ -581,6 +605,7 @@ export default function App() {
         <OrganizerPortal
           events={events}
           bookings={confirmedBookings}
+          token={token}
           onCreateEvent={handleCreateEvent}
           onOpenEventLedger={(ev) => setLedgerEvent(ev)}
         />
@@ -653,6 +678,7 @@ export default function App() {
               await handleCancelBooking(id);
               setTicketModal(null);
             }}
+            onTransferBooking={handleTransferBooking}
           />
         </ModalErrorBoundary>
       )}

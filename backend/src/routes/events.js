@@ -313,6 +313,82 @@ router.get('/:id/ledger', async (req, res) => {
   }
 });
 
+router.get('/:id/bookings', authenticateToken, async (req, res) => {
+  const eventId = req.params.id;
+  if (!isUuid(eventId)) {
+    return res.status(400).json({ error: 'Invalid event ID' });
+  }
+
+  try {
+    const data = await pool.withResilientTransaction(async (client) => {
+      await releaseExpiredHolds(client, eventId);
+
+      const evRes = await client.query(
+        `SELECT id, organizer_id, name, venue, event_date, COALESCE(ticket_price, 0)::int AS ticket_price, total_capacity, available_seats
+         FROM events WHERE id = $1`,
+        [eventId]
+      );
+      if (evRes.rows.length === 0) return null;
+
+      const ev = evRes.rows[0];
+      const isOrganizer = ev.organizer_id === req.user.id;
+
+      const holdsRes = await client.query(
+        `SELECT COALESCE(SUM(seats_count), 0)::int AS active_holds
+         FROM holds WHERE event_id = $1 AND status = 'ACTIVE' AND expires_at > NOW()`,
+        [eventId]
+      );
+
+      const bookingsRes = await client.query(
+        `SELECT b.id, b.hold_id, b.seats_count, b.status, b.checked_in_at, b.transferred_at, b.created_at,
+                u.name AS attendee_name, u.email AS attendee_email
+         FROM bookings b
+         LEFT JOIN users u ON u.id = b.user_id
+         WHERE b.event_id = $1
+         ORDER BY b.created_at DESC`,
+        [eventId]
+      );
+
+      const rows = bookingsRes.rows.map((r) => ({
+        ...r,
+        attendee_email: isOrganizer ? r.attendee_email : undefined,
+      }));
+
+      const confirmedSeats = rows
+        .filter((r) => r.status === 'CONFIRMED')
+        .reduce((s, r) => s + Number(r.seats_count || 0), 0);
+      const cancelledSeats = rows
+        .filter((r) => r.status === 'CANCELLED')
+        .reduce((s, r) => s + Number(r.seats_count || 0), 0);
+      const checkedInSeats = rows
+        .filter((r) => r.status === 'CONFIRMED' && r.checked_in_at)
+        .reduce((s, r) => s + Number(r.seats_count || 0), 0);
+
+      return {
+        event: ev,
+        stats: {
+          total_capacity: ev.total_capacity,
+          available_seats: ev.available_seats,
+          active_holds: holdsRes.rows[0]?.active_holds || 0,
+          confirmed_seats: confirmedSeats,
+          cancelled_seats: cancelledSeats,
+          checked_in_seats: checkedInSeats,
+          gross_revenue: confirmedSeats * Number(ev.ticket_price || 0),
+        },
+        bookings: rows,
+      };
+    });
+
+    if (!data) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+    return res.status(200).json(data);
+  } catch (err) {
+    console.error('Get event bookings error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 router.post('/:id/waitlist', authenticateToken, async (req, res) => {
   const eventId = req.params.id;
   if (!isUuid(eventId)) {

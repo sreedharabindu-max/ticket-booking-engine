@@ -202,7 +202,7 @@ router.post('/:id/extend', authenticateToken, async (req, res) => {
 
     const updatedRes = await client.query(
       `UPDATE holds
-       SET expires_at = expires_at + INTERVAL '1 minute',
+       SET expires_at = LEAST(created_at + INTERVAL '3 minutes', expires_at + INTERVAL '1 minute'),
            extended_count = extended_count + 1
        WHERE id = $1
        RETURNING *`,

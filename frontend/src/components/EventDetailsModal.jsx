@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarPlus, FileSearch, Lock, MapPin, Minus, Plus, Ticket, X } from './Icons';
+import { CalendarPlus, Check, Copy, FileSearch, Lock, MapPin, Minus, Plus, Ticket, X } from './Icons';
+import { buildEventShareUrl, downloadEventIcs, formatLocalDateTime } from '../utils/dateFormat';
 
 const ROW_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const SEATS_PER_ROW = 16;
@@ -18,6 +19,7 @@ export default function EventDetailsModal({
 }) {
   const [selectedCodes, setSelectedCodes] = useState([]);
   const [manualCount, setManualCount] = useState(1);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const eventId = event?.id ?? null;
   const capacity = Math.max(1, Number(event?.total_capacity ?? 128));
@@ -67,25 +69,20 @@ export default function EventDetailsModal({
   }
 
   function downloadIcs() {
-    const safeName = event?.name || 'SeatLock Event';
-    const dt = String(event?.event_date || '2026-12-20').replace(/[^0-9]/g, '').slice(0, 8) || '20261220';
-    const ics = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'BEGIN:VEVENT',
-      `SUMMARY:${safeName}`,
-      `LOCATION:${event?.venue || 'Main Auditorium'}`,
-      `DTSTART:${dt}T190000Z`,
-      'END:VEVENT',
-      'END:VCALENDAR',
-    ].join('\r\n');
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${safeName.replace(/[^a-z0-9]/gi, '_')}.ics`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadEventIcs(event || {});
+  }
+
+  async function handleCopyShareLink() {
+    try {
+      const shareUrl = buildEventShareUrl(event?.id);
+      if (shareUrl && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
   }
 
   return (
@@ -108,7 +105,7 @@ export default function EventDetailsModal({
             </h2>
             <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
               <MapPin size={14} color="var(--emerald-bright)" />
-              {event?.venue || 'Main Auditorium'} • {event?.event_date || 'Upcoming Live'}
+              {event?.venue || 'Main Auditorium'} • {formatLocalDateTime(event?.event_date)}
             </div>
           </div>
 
@@ -293,9 +290,13 @@ export default function EventDetailsModal({
               </button>
             )}
 
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-glass btn-sm" style={{ flex: 1 }} onClick={downloadIcs}>
                 <CalendarPlus size={13} /> Add .ics
+              </button>
+              <button type="button" className="btn btn-glass btn-sm" style={{ flex: 1 }} onClick={handleCopyShareLink}>
+                {copiedLink ? <Check size={13} color="var(--emerald-bright)" /> : <Copy size={13} />}
+                {copiedLink ? 'Copied Link' : 'Copy Event Link'}
               </button>
               <button
                 type="button"

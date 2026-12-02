@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Play, QrCode, ShieldCheck, Terminal, X, Zap } from './Icons';
+import { CheckCircle2, Play, QrCode, ShieldCheck, Terminal, X, Zap } from './Icons';
 import { api } from '../api';
+import { formatLocalDateTime } from '../utils/dateFormat';
 
 export default function ConcurrencyTesterDrawer({ open, onClose, events, token, onRefresh, onRequireAuth }) {
   const [raceRunning, setRaceRunning] = useState(false);
@@ -10,6 +11,8 @@ export default function ConcurrencyTesterDrawer({ open, onClose, events, token, 
   const [summary, setSummary] = useState(null);
   const [verifyId, setVerifyId] = useState('');
   const [verifyRes, setVerifyRes] = useState(null);
+  const [checkinBusy, setCheckinBusy] = useState(false);
+  const [checkinError, setCheckinError] = useState('');
 
   if (!open) return null;
 
@@ -83,15 +86,44 @@ export default function ConcurrencyTesterDrawer({ open, onClose, events, token, 
   async function verifyQrBooking(e) {
     e.preventDefault();
     if (!verifyId.trim()) return;
+    if (!token) {
+      onRequireAuth();
+      return;
+    }
+    setCheckinError('');
     try {
-      const res = await api.verifyBooking(verifyId.trim());
+      const res = await api.verifyBooking(token, verifyId.trim());
       setVerifyRes(res);
     } catch (err) {
-      setVerifyRes({ valid: false, error: err.message });
+      setVerifyRes({ valid: false, gate_status: 'NOT FOUND', error: err.message });
+    }
+  }
+
+  async function markCheckedIn() {
+    if (!token || !verifyRes?.booking?.id) return;
+    setCheckinBusy(true);
+    setCheckinError('');
+    try {
+      const res = await api.checkinBooking(token, verifyRes.booking.id);
+      setVerifyRes((prev) =>
+        prev
+          ? {
+              ...prev,
+              gate_status: res.gate_status || 'CHECKED IN',
+              booking: { ...prev.booking, checked_in_at: res.booking?.checked_in_at || new Date().toISOString() },
+            }
+          : prev
+      );
+      await onRefresh();
+    } catch (err) {
+      setCheckinError(err.message || 'Check-in failed');
+    } finally {
+      setCheckinBusy(false);
     }
   }
 
   const winPct = summary ? Math.round((summary.wins / Math.max(1, summary.wins + summary.rejections)) * 100) : 10;
+  const gateStatus = verifyRes?.gate_status || (verifyRes?.valid ? 'VALID FOR ENTRY' : 'CANCELLED');
 
   return (
     <aside className="tester-drawer">
@@ -99,7 +131,7 @@ export default function ConcurrencyTesterDrawer({ open, onClose, events, token, 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Zap size={18} color="var(--emerald-bright)" />
           <h3 className="display-font" style={{ margin: 0, fontSize: '1.1rem' }}>
-            Live G1–G5 Concurrency Tester
+            Live G1–G5 Concurrency & Gate
           </h3>
         </div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close drawer">
@@ -117,7 +149,6 @@ export default function ConcurrencyTesterDrawer({ open, onClose, events, token, 
         {raceRunning ? 'Racing 10 Threads...' : '⚡ Test Race (10x Concurrent Holds)'}
       </button>
 
-      {/* Wins vs Rejections Bar */}
       {summary && (
         <div className="glass-panel" style={{ padding: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: 8 }}>
@@ -128,14 +159,7 @@ export default function ConcurrencyTesterDrawer({ open, onClose, events, token, 
               409 Conflict (Rejections): {summary.rejections}
             </span>
           </div>
-          <div
-            style={{
-              height: 10,
-              borderRadius: 999,
-              background: '#ef4444',
-              overflow: 'hidden',
-            }}
-          >
+          <div style={{ height: 10, borderRadius: 999, background: '#ef4444', overflow: 'hidden' }}>
             <div style={{ width: `${winPct}%`, height: '100%', background: '#10b981' }} />
           </div>
           <div className="mono" style={{ marginTop: 8, fontSize: '0.74rem', color: 'var(--cyan-bright)' }}>
@@ -152,11 +176,11 @@ export default function ConcurrencyTesterDrawer({ open, onClose, events, token, 
           background: '#060911',
           borderColor: 'rgba(6, 182, 212, 0.25)',
           flex: 1,
-          minHeight: 220,
+          minHeight: 190,
           overflowY: 'auto',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: 'var(--cyan-bright)', marginBottom: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: '#22d3ee', marginBottom: 10 }}>
           <Terminal size={14} /> Live Console
         </div>
         <div className="mono" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.72rem', lineHeight: 1.45 }}>
@@ -177,35 +201,84 @@ export default function ConcurrencyTesterDrawer({ open, onClose, events, token, 
         </div>
       </div>
 
-      {/* Quick Gate QR Check-In Verifier */}
+      {/* Gate E-Ticket Check-In Verifier */}
       <div className="glass-panel" style={{ padding: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, marginBottom: 8 }}>
-          <QrCode size={14} color="var(--emerald-bright)" /> Gate E-Ticket Verifier
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 700, marginBottom: 8 }}>
+          <QrCode size={15} color="var(--emerald-bright)" /> Gate E-Ticket Verifier
         </div>
         <form onSubmit={verifyQrBooking} style={{ display: 'flex', gap: 8 }}>
           <input
             className="sl-input"
             style={{ padding: '8px 10px', fontSize: '0.78rem' }}
             type="text"
-            placeholder="Booking UUID..."
+            placeholder="Paste Booking UUID..."
             value={verifyId}
             onChange={(e) => setVerifyId(e.target.value)}
           />
           <button type="submit" className="btn btn-glass btn-sm">
-            Check
+            Verify
           </button>
         </form>
+
         {verifyRes && (
-          <div style={{ marginTop: 8, fontSize: '0.76rem' }}>
-            {verifyRes.valid ? (
-              <span className="badge-pill badge-emerald">
-                <ShieldCheck size={12} /> VALID • {verifyRes.booking?.attendee_name}
+          <div
+            style={{
+              marginTop: 10,
+              padding: 10,
+              borderRadius: 12,
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border)',
+              fontSize: '0.78rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span
+                className={`badge-pill ${
+                  gateStatus === 'VALID FOR ENTRY'
+                    ? 'badge-emerald'
+                    : gateStatus === 'CHECKED IN'
+                    ? 'badge-amber'
+                    : 'badge-danger'
+                }`}
+              >
+                <ShieldCheck size={12} /> {gateStatus}
               </span>
+            </div>
+
+            {verifyRes.booking ? (
+              <>
+                <div>
+                  <strong>{verifyRes.booking.event_name}</strong> ({verifyRes.booking.seats_count} seat(s))
+                </div>
+                <div style={{ color: 'var(--text-muted)' }}>
+                  Holder: {verifyRes.booking.holder_name} ({verifyRes.booking.holder_email})
+                </div>
+                {verifyRes.booking.checked_in_at && (
+                  <div style={{ color: 'var(--amber)', fontWeight: 700 }}>
+                    Duplicate Entry Flag: Checked in at {formatLocalDateTime(verifyRes.booking.checked_in_at)}
+                  </div>
+                )}
+                {gateStatus === 'VALID FOR ENTRY' && (
+                  <button
+                    type="button"
+                    className="btn btn-aurora btn-sm"
+                    disabled={checkinBusy}
+                    onClick={markCheckedIn}
+                    style={{ marginTop: 4 }}
+                  >
+                    <CheckCircle2 size={14} />
+                    {checkinBusy ? 'Marking Checked In...' : 'Mark Checked In'}
+                  </button>
+                )}
+              </>
             ) : (
-              <span className="badge-pill badge-danger">
-                INVALID • {verifyRes.error || verifyRes.booking?.status || 'Not found'}
-              </span>
+              <div style={{ color: '#fca5a5' }}>{verifyRes.error || 'Booking pass not found'}</div>
             )}
+
+            {checkinError && <div style={{ color: '#fca5a5' }}>{checkinError}</div>}
           </div>
         )}
       </div>

@@ -45,6 +45,9 @@ export const api = {
 
   getEventLedger: (eventId) => apiRequest(`/api/events/${eventId}/ledger`),
 
+  getEventBookings: (token, eventId) =>
+    apiRequest(`/api/events/${eventId}/bookings`, { token }),
+
   getAnalytics: () => apiRequest('/api/events/analytics'),
 
   getMyWaitlist: (token) => apiRequest('/api/events/waitlist/my', { token }),
@@ -79,6 +82,16 @@ export const api = {
 
   cancelBooking: (token, bookingId) =>
     apiRequest(`/api/bookings/${bookingId}/cancel`, { method: 'POST', token }),
+
+  transferBooking: (token, bookingId, recipientEmail) =>
+    apiRequest(`/api/bookings/${bookingId}/transfer`, {
+      method: 'POST',
+      token,
+      body: { recipient_email: recipientEmail },
+    }),
+
+  checkinBooking: (token, bookingId) =>
+    apiRequest(`/api/bookings/${bookingId}/checkin`, { method: 'POST', token }),
 
   verifyBooking: (token, bookingId) =>
     apiRequest(`/api/bookings/${bookingId}/verify`, { token }),

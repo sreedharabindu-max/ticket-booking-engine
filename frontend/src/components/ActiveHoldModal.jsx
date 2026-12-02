@@ -43,6 +43,8 @@ export default function ActiveHoldModal({
   if (!hold) return null;
 
   const isExpired = secondsLeft <= 0 || hold?.status === 'EXPIRED';
+  const extendedCount = Number(hold?.extended_count ?? 0);
+  const canExtend = !isExpired && extendedCount === 0 && secondsLeft > 0 && secondsLeft < 30;
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
   const progress = Math.max(0, Math.min(1, secondsLeft / 120));
@@ -128,7 +130,7 @@ export default function ActiveHoldModal({
             </div>
           </div>
 
-          {!isExpired && onExtend ? (
+          {canExtend && onExtend ? (
             <button
               type="button"
               className="chip-pill active"
@@ -137,13 +139,21 @@ export default function ActiveHoldModal({
               style={{ borderColor: 'rgba(6, 182, 212, 0.5)', color: 'var(--cyan-bright)' }}
             >
               <RefreshCw size={12} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-              {busyAction === 'extend' ? 'Extending...' : '+ 60s Extend Hold'}
+              {busyAction === 'extend' ? 'Extending...' : 'Extend Hold (+60s)'}
             </button>
           ) : isExpired ? (
             <div style={{ fontSize: '0.78rem', color: '#fca5a5', fontWeight: 600 }}>
               120s hold expired — seats returned cleanly to public availability.
             </div>
-          ) : null}
+          ) : extendedCount >= 1 ? (
+            <div style={{ fontSize: '0.75rem', color: 'var(--emerald-bright)', fontWeight: 600 }}>
+              One-time +60s extension applied (max limit reached).
+            </div>
+          ) : (
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              One-time Extend Hold (+60s) unlocks under 00:30 remaining.
+            </div>
+          )}
         </div>
 
         {/* Event & Seat Count Summary */}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, X } from './Icons';
 import { api } from '../api';
+import { formatLocalDateTime } from '../utils/dateFormat';
 
 export default function EventLedgerModal({ event, onClose }) {
   const [ledger, setLedger] = useState(null);
@@ -104,7 +105,7 @@ export default function EventLedgerModal({ event, onClose }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 240, overflowY: 'auto' }}>
             {(ledger?.activity || []).map((act, idx) => (
               <div
-                key={`${act.type}-${act.ref_id}-${idx}`}
+                key={`${act.kind || act.type}-${act.id || idx}-${idx}`}
                 style={{
                   padding: '9px 12px',
                   borderRadius: 10,
@@ -117,11 +118,14 @@ export default function EventLedgerModal({ event, onClose }) {
                 }}
               >
                 <div>
-                  <strong>{act.actor_name || 'Attendee'}</strong> • {act.seats_count} seat(s)
+                  <strong>{act.actor_name || 'Attendee'}</strong> • {act.seats_count} seat(s) •{' '}
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>
+                    {formatLocalDateTime(act.timestamp)}
+                  </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    {act.type}
+                    {act.kind || act.type}
                   </span>
                   <span className="badge-pill badge-cyan" style={{ fontSize: '0.66rem', padding: '2px 8px' }}>
                     {act.status}

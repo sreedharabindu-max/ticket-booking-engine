@@ -53,8 +53,18 @@ CREATE TABLE IF NOT EXISTS bookings (
   seats_count INT NOT NULL CHECK (seats_count > 0),
   idempotency_key VARCHAR(150) UNIQUE NOT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'CONFIRMED' CHECK (status IN ('CONFIRMED', 'CANCELLED')),
+  checked_in_at TIMESTAMPTZ DEFAULT NULL,
+  checked_in_by UUID REFERENCES users(id),
+  transferred_from_user_id UUID REFERENCES users(id),
+  transferred_at TIMESTAMPTZ DEFAULT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE bookings
+  ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS checked_in_by UUID REFERENCES users(id),
+  ADD COLUMN IF NOT EXISTS transferred_from_user_id UUID REFERENCES users(id),
+  ADD COLUMN IF NOT EXISTS transferred_at TIMESTAMPTZ DEFAULT NULL;
 
 CREATE TABLE IF NOT EXISTS waitlist (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
