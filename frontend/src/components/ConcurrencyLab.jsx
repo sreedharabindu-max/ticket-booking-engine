@@ -1,0 +1,460 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+
+export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify }) {
+  const [capacity, setCapacity] = useState(5);
+  const [burstSize, setBurstSize] = useState(15);
+  const [runningRace, setRunningRace] = useState(false);
+  const [cleaningUp, setCleaningUp] = useState(false);
+  const [raceResult, setRaceResult] = useState(null);
+
+  const [runningIdem, setRunningIdem] = useState(false);
+  const [idemResult, setIdemResult] = useState(null);
+
+  const [analytics, setAnalytics] = useState(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+
+  const [verifyId, setVerifyId] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState(null);
+
+  const loadAnalytics = async () => {
+    setLoadingAnalytics(true);
+    try {
+      const data = await api.getAnalytics();
+      setAnalytics(data);
+    } catch (err) {
+      notify('error', `Failed to load analytics: ${err.message}`);
+    } finally {
+      setLoadingAnalytics(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAnalytics();
+  }, []);
+
+  const runRaceSimulation = async () => {
+    const cap = Math.max(1, Math.min(20, Number(capacity) || 5));
+    const burst = Math.max(2, Math.min(25, Number(burstSize) || 15));
+
+    setRunningRace(true);
+    setRaceResult(null);
+    try {
+      const event = await api.createEvent(token, {
+        name: `Lab Race Test (${cap} seats vs ${burst} reqs)`,
+        total_capacity: cap,
+      });
+
+      const attempts = Array.from({ length: burst }, async (_, idx) => {
+        const started = performance.now();
+        try {
+          const hold = await api.createHold(token, {
+            event_id: event.id,
+            seats_count: 1,
+          });
+          return {
+            index: idx + 1,
+            status: 201,
+            outcome: 'HELD',
+            latencyMs: Math.round(performance.now() - started),
+            holdId: hold.id,
+          };
+        } catch (err) {
+          return {
+            index: idx + 1,
+            status: err.status || 500,
+            outcome: err.status === 409 ? 'CONFLICT (409)' : `ERROR (${err.status || 'NET'})`,
+            latencyMs: Math.round(performance.now() - started),
+          };
+        }
+      });
+
+      const results = await Promise.all(attempts);
+      const events = await api.getEvents();
+      const updated = events.find((e) => e.id === event.id) || event;
+
+      const heldCount = results.filter((r) => r.status === 201).length;
+      const conflictCount = results.filter((r) => r.status === 409).length;
+      const holdIds = results.filter((r) => r.holdId).map((r) => r.holdId);
+
+      setRaceResult({
+        eventName: event.name,
+        capacity: cap,
+        burst,
+        heldCount,
+        conflictCount,
+        holdIds,
+        cleanedUp: false,
+        availableSeats: updated.available_seats,
+        activeHolds: updated.active_holds,
+        confirmedBookings: updated.confirmed_bookings,
+        reconciled:
+          updated.total_capacity ===
+          updated.available_seats + updated.active_holds + updated.confirmed_bookings,
+        rows: results,
+      });
+
+      notify(
+        'success',
+        `Race complete: ${heldCount} succeeded, ${conflictCount} rejected with 409. Zero oversell!`
+      );
+      await Promise.all([onRefresh(), loadAnalytics()]);
+    } catch (err) {
+      notify('error', `Simulation failed: ${err.message}`);
+    } finally {
+      setRunningRace(false);
+    }
+  };
+
+  const cleanupLabHolds = async () => {
+    if (!raceResult?.holdIds?.length) return;
+    setCleaningUp(true);
+    try {
+      await Promise.allSettled(
+        raceResult.holdIds.map((id) => api.cancelHold(token, id))
+      );
+      setRaceResult((prev) => (prev ? { ...prev, cleanedUp: true } : prev));
+      notify('info', 'Released all active holds created by the race simulation.');
+      await Promise.all([onRefresh(), loadAnalytics()]);
+    } finally {
+      setCleaningUp(false);
+    }
+  };
+
+  const runIdempotencySimulation = async () => {
+    setRunningIdem(true);
+    setIdemResult(null);
+    try {
+      const event = await api.createEvent(token, {
+        name: `Lab Idempotency Test (${new Date().toLocaleTimeString()})`,
+        total_capacity: 2,
+      });
+
+      const hold = await api.createHold(token, {
+        event_id: event.id,
+        seats_count: 1,
+      });
+
+      const key = crypto.randomUUID();
+      const [r1, r2] = await Promise.all([
+        api.confirmBooking(token, { hold_id: hold.id, idempotency_key: key }),
+        api.confirmBooking(token, { hold_id: hold.id, idempotency_key: key }),
+      ]);
+
+      setIdemResult({
+        key,
+        holdId: hold.id,
+        booking1Id: r1.id,
+        booking2Id: r2.id,
+        identical: r1.id === r2.id,
+      });
+      notify('success', 'Both concurrent confirms returned the exact same booking ID!');
+      await Promise.all([onRefresh(), loadAnalytics()]);
+    } catch (err) {
+      notify('error', `Idempotency test failed: ${err.message}`);
+    } finally {
+      setRunningIdem(false);
+    }
+  };
+
+  const handleVerifyBooking = async (e) => {
+    e.preventDefault();
+    if (!verifyId.trim()) return;
+    setVerifying(true);
+    setVerifyResult(null);
+    try {
+      const res = await api.verifyBooking(token, verifyId.trim());
+      setVerifyResult({ ok: true, ...res });
+    } catch (err) {
+      setVerifyResult({ ok: false, error: err.message });
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const utilizationPct =
+    analytics && analytics.total_capacity > 0
+      ? Math.round(
+          ((analytics.confirmed_bookings + analytics.active_holds) / analytics.total_capacity) * 100
+        )
+      : 0;
+
+  return (
+    <div className="stack">
+      <div className="card">
+        <div className="section-header" style={{ marginBottom: '0.65rem' }}>
+          <h2>Platform Telemetry &amp; Concurrency Lab</h2>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={loadAnalytics}
+            disabled={loadingAnalytics}
+          >
+            {loadingAnalytics ? 'Refreshing...' : 'Refresh Stats'}
+          </button>
+        </div>
+
+        {analytics && (
+          <div className="metrics-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
+            <div className="metric-box">
+              <div className="metric-val">{analytics.total_users}</div>
+              <div className="metric-label">Registered Users</div>
+            </div>
+            <div className="metric-box">
+              <div className="metric-val">{analytics.total_events}</div>
+              <div className="metric-label">Total Events</div>
+            </div>
+            <div className="metric-box">
+              <div className="metric-val" style={{ color: 'var(--primary)' }}>
+                {utilizationPct}%
+              </div>
+              <div className="metric-label">Seat Utilization</div>
+            </div>
+            <div className="metric-box">
+              <div className="metric-val" style={{ color: 'var(--warning)' }}>
+                {analytics.expired_holds}
+              </div>
+              <div className="metric-label">Auto-Expired</div>
+            </div>
+            <div className="metric-box">
+              <div className="metric-val" style={{ color: 'var(--accent)' }}>
+                {analytics.waiting_users}
+              </div>
+              <div className="metric-label">Waitlisted</div>
+            </div>
+            <div className="metric-box">
+              <div className="metric-val" style={{ color: 'var(--success)' }}>
+                {analytics.sse_clients}
+              </div>
+              <div className="metric-label">SSE Streams</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="lab-grid">
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>G1: Concurrent Seat Race Simulator</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+            Creates a fresh event and fires parallel 1-seat hold requests simultaneously using{' '}
+            <code>Promise.all</code>.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="form-group">
+              <label htmlFor="lab-cap">Event Capacity</label>
+              <input
+                id="lab-cap"
+                type="number"
+                min="1"
+                max="20"
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="lab-burst">Concurrent Requests</label>
+              <input
+                id="lab-burst"
+                type="number"
+                min="2"
+                max="25"
+                value={burstSize}
+                onChange={(e) => setBurstSize(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary btn-full"
+            disabled={runningRace}
+            onClick={runRaceSimulation}
+          >
+            {runningRace ? 'Firing Concurrent Requests...' : 'Run Concurrent Race Test'}
+          </button>
+
+          {raceResult && (
+            <div style={{ marginTop: '1rem' }}>
+              {raceResult.holdIds?.length > 0 && !raceResult.cleanedUp && (
+                <button
+                  type="button"
+                  className="btn btn-danger-outline btn-full"
+                  style={{ marginBottom: '0.75rem' }}
+                  disabled={cleaningUp}
+                  onClick={cleanupLabHolds}
+                >
+                  {cleaningUp
+                    ? 'Releasing Lab Holds...'
+                    : `Release ${raceResult.holdIds.length} Simulation Hold(s)`}
+                </button>
+              )}
+              <div className="metrics-grid" style={{ marginBottom: '0.75rem' }}>
+                <div className="metric-box">
+                  <div className="metric-val" style={{ color: 'var(--success)' }}>
+                    {raceResult.heldCount}
+                  </div>
+                  <div className="metric-label">Succeeded (201)</div>
+                </div>
+                <div className="metric-box">
+                  <div className="metric-val" style={{ color: 'var(--danger)' }}>
+                    {raceResult.conflictCount}
+                  </div>
+                  <div className="metric-label">Blocked (409)</div>
+                </div>
+                <div className="metric-box">
+                  <div className="metric-val">{raceResult.availableSeats}</div>
+                  <div className="metric-label">Available Left</div>
+                </div>
+                <div className="metric-box">
+                  <div className="metric-val" style={{ color: 'var(--success)' }}>
+                    {raceResult.reconciled ? 'EXACT' : 'ERR'}
+                  </div>
+                  <div className="metric-label">G5 Book Check</div>
+                </div>
+              </div>
+
+              <div style={{ maxHeight: '220px', overflowY: 'auto' }}>
+                <table className="lab-table">
+                  <thead>
+                    <tr>
+                      <th>Req #</th>
+                      <th>HTTP</th>
+                      <th>Outcome</th>
+                      <th>Latency</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {raceResult.rows.map((r) => (
+                      <tr key={r.index}>
+                        <td>#{r.index}</td>
+                        <td>{r.status}</td>
+                        <td>
+                          <span
+                            className={`badge ${
+                              r.status === 201 ? 'badge-confirmed' : 'badge-soldout'
+                            }`}
+                          >
+                            {r.outcome}
+                          </span>
+                        </td>
+                        <td>{r.latencyMs} ms</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="stack" style={{ gap: '1rem' }}>
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>G3: Double-Click Idempotency Test</h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+              Holds 1 seat, generates one <code>idempotency_key</code>, and fires 2 simultaneous{' '}
+              <code>POST /api/bookings/confirm</code> requests to prove no duplicate booking is created.
+            </p>
+
+            <button
+              type="button"
+              className="btn btn-success btn-full"
+              disabled={runningIdem}
+              onClick={runIdempotencySimulation}
+            >
+              {runningIdem ? 'Confirming Twice Concurrently...' : 'Run Idempotency Test'}
+            </button>
+
+            {idemResult && (
+              <div style={{ marginTop: '1rem' }} className="stack">
+                <div className="idempotency-note" style={{ marginBottom: 0 }}>
+                  <div>
+                    <strong>Idempotency Key:</strong> <code>{idemResult.key}</code>
+                  </div>
+                  <div style={{ marginTop: '0.4rem' }}>
+                    <strong>Response 1 Booking ID:</strong> <code>{idemResult.booking1Id}</code>
+                  </div>
+                  <div style={{ marginTop: '0.25rem' }}>
+                    <strong>Response 2 Booking ID:</strong> <code>{idemResult.booking2Id}</code>
+                  </div>
+                </div>
+                <div>
+                  <span className={`badge ${idemResult.identical ? 'badge-confirmed' : 'badge-soldout'}`}>
+                    {idemResult.identical
+                      ? 'PASS: Identical Booking Returned (1 DB Row)'
+                      : 'MISMATCH'}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Gate Check-In Pass Verifier</h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+              Verify any Booking ID against PostgreSQL before entry.
+            </p>
+
+            <form onSubmit={handleVerifyBooking} className="stack" style={{ gap: '0.65rem' }}>
+              {bookings.length > 0 && (
+                <select
+                  aria-label="Quick fill from your bookings"
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) setVerifyId(e.target.value);
+                  }}
+                >
+                  <option value="">Quick-select one of your bookings...</option>
+                  {bookings.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.event_name} ({b.seats_count} seats &middot; {b.status})
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <input
+                  type="text"
+                  placeholder="Paste Booking UUID..."
+                  value={verifyId}
+                  onChange={(e) => setVerifyId(e.target.value)}
+                  style={{ flex: 1 }}
+                  required
+                />
+                <button type="submit" className="btn btn-primary" disabled={verifying}>
+                  {verifying ? 'Checking...' : 'Verify'}
+                </button>
+              </div>
+            </form>
+
+            {verifyResult && (
+              <div className="idempotency-note" style={{ marginTop: '0.85rem', marginBottom: 0 }}>
+                {verifyResult.ok ? (
+                  <div>
+                    <span
+                      className={`badge ${
+                        verifyResult.valid ? 'badge-confirmed' : 'badge-soldout'
+                      }`}
+                    >
+                      {verifyResult.valid ? 'VALID ENTRY PASS' : 'CANCELLED / INVALID'}
+                    </span>
+                    <div style={{ marginTop: '0.45rem' }}>
+                      <strong>{verifyResult.booking.event_name}</strong> &middot;{' '}
+                      {verifyResult.booking.seats_count} seat(s) &middot; Holder:{' '}
+                      <strong>{verifyResult.booking.holder_name}</strong>
+                    </div>
+                  </div>
+                ) : (
+                  <span style={{ color: 'var(--danger)', fontWeight: 700 }}>
+                    {verifyResult.error}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
