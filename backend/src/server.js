@@ -5,6 +5,7 @@ const cors = require('cors');
 require('dotenv').config();
 
 const pool = require('./db/pool');
+const { seedDefaultEvents } = require('./db/seed');
 const authRoutes = require('./routes/auth');
 const eventRoutes = require('./routes/events');
 const holdRoutes = require('./routes/holds');
@@ -57,8 +58,9 @@ async function ensureSchema() {
     const sql = fs.readFileSync(path.join(__dirname, 'db', 'init.sql'), 'utf8');
     await pool.withResilientTransaction(async (client) => {
       await client.query(sql);
+      await seedDefaultEvents(client);
     });
-    console.log('[DB] Schema verified and up to date.');
+    console.log('[DB] Schema verified and default catalog seeded.');
   } catch (err) {
     console.error('[DB] Schema auto-check failed:', err.message);
   }

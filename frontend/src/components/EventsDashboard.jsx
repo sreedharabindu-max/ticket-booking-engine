@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, Calendar, Check, Clock, Heart, MapPin, Search, ShieldCheck, Sparkles, Ticket } from './Icons';
+import { EVENT_CATEGORIES, FILTER_CITIES, inferEventCategory, inferEventCity } from '../utils/eventMetadata';
 
-const CITIES = ['All Cities', 'Hyderabad', 'Bengaluru', 'Mumbai', 'Delhi'];
-const CATEGORIES = ['All', 'Music', 'Technology', 'Sports', 'Comedy', 'Arts & Design', 'General'];
+const CITIES = FILTER_CITIES;
+const CATEGORIES = ['All', ...EVENT_CATEGORIES];
 
 const BANNER_STYLES = {
   Music:
@@ -38,6 +39,14 @@ export default function EventsDashboard({
   const [category, setCategory] = useState('All');
   const [availableOnly, setAvailableOnly] = useState(false);
 
+  useEffect(() => {
+    setSearch(initialQuery || '');
+  }, [initialQuery]);
+
+  useEffect(() => {
+    setCity(initialCity || 'All Cities');
+  }, [initialCity]);
+
   const totalOpenSeats = useMemo(
     () => events.reduce((acc, ev) => acc + Number(ev.available_seats || 0), 0),
     [events]
@@ -53,10 +62,12 @@ export default function EventsDashboard({
     const q = search.trim().toLowerCase();
     return events.filter((ev) => {
       if (savedOnly && !bookmarks.includes(ev.id)) return false;
-      const hay = `${ev.name || ''} ${ev.venue || ''} ${ev.organizer_name || ''} ${ev.category || ''}`.toLowerCase();
+      const resolvedCity = inferEventCity(ev);
+      const resolvedCategory = inferEventCategory(ev);
+      const hay = `${ev.name || ''} ${ev.venue || ''} ${ev.organizer_name || ''} ${resolvedCategory} ${resolvedCity}`.toLowerCase();
       if (q && !hay.includes(q)) return false;
-      if (city !== 'All Cities' && !(ev.venue || '').toLowerCase().includes(city.toLowerCase())) return false;
-      if (category !== 'All' && (ev.category || 'General') !== category) return false;
+      if (city !== 'All Cities' && resolvedCity !== city) return false;
+      if (category !== 'All' && resolvedCategory !== category) return false;
       if (availableOnly && Number(ev.available_seats || 0) <= 0) return false;
       return true;
     });
@@ -244,7 +255,7 @@ export default function EventsDashboard({
             const pctTaken = cap > 0 ? Math.min(100, Math.round(((held + booked) / cap) * 100)) : 0;
             const isSaved = bookmarks.includes(ev.id);
             const isWaitlisted = waitlistIds.includes(ev.id);
-            const cat = ev.category || 'General';
+            const cat = inferEventCategory(ev);
             const price = Number(ev.ticket_price || 0);
 
             return (

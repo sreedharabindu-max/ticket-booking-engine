@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Calendar, Check, Download, IndianRupee, MapPin, PlusCircle, ShieldCheck, Sparkles } from './Icons';
+import { EVENT_CATEGORIES, HOST_CITIES } from '../utils/eventMetadata';
 
 const PRESET_CAPACITIES = [10, 25, 50, 100];
-const CATEGORIES = ['Music', 'Technology', 'Sports', 'Comedy', 'Arts & Design', 'General'];
+const CATEGORIES = EVENT_CATEGORIES;
 
 export default function OrganizerPortal({ events, bookings = [], onCreateEvent, onOpenEventLedger }) {
   const [name, setName] = useState('');
-  const [venue, setVenue] = useState('HICC Arena, Hyderabad');
+  const [city, setCity] = useState('Hyderabad');
+  const [venue, setVenue] = useState('HICC Novotel Arena');
   const [eventDate, setEventDate] = useState('2026-12-20 • 19:30');
   const [category, setCategory] = useState('Music');
   const [ticketPrice, setTicketPrice] = useState(799);
@@ -37,9 +39,13 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
     setError('');
     setSubmitting(true);
     try {
+      const cleanVenueBase = venue.trim() || 'Main Arena';
+      const formattedVenue = cleanVenueBase.toLowerCase().includes(city.toLowerCase())
+        ? cleanVenueBase
+        : `${cleanVenueBase}, ${city}`;
       await onCreateEvent({
         name: name.trim(),
-        venue: venue.trim() || 'Main Arena',
+        venue: formattedVenue,
         event_date: eventDate.trim(),
         category,
         ticket_price: Number(ticketPrice || 0),
@@ -199,11 +205,23 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.1fr 1fr', gap: 12 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: 6 }}>
+                  City
+                </label>
+                <select className="sl-select" value={city} onChange={(e) => setCity(e.target.value)}>
+                  {HOST_CITIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: 6 }}>
                   <MapPin size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-                  Venue & City
+                  Venue
                 </label>
                 <input
                   className="sl-input"

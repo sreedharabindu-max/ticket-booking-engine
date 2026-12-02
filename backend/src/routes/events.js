@@ -8,18 +8,28 @@ const { addClient, removeClient, broadcastInventoryChange, getClientCount } = re
 const router = express.Router();
 
 function inferCategory(name = '', explicitCategory) {
-  const allowed = new Set(['Concerts', 'Workshops', 'College Events', 'Festivals', 'Sports']);
+  const allowed = new Set([
+    'Music',
+    'Technology',
+    'Sports',
+    'Comedy',
+    'Arts & Design',
+    'General',
+    'Concerts',
+    'Workshops',
+    'College Events',
+    'Festivals',
+  ]);
   if (explicitCategory && allowed.has(explicitCategory)) {
     return explicitCategory;
   }
   const lower = String(name).toLowerCase();
-  if (/(workshop|tech|hack|code|summit|bootcamp|seminar|ai|dev)/.test(lower)) return 'Workshops';
-  if (/(college|campus|uni|student|fest)/.test(lower) && !/festival/.test(lower)) {
-    return 'College Events';
-  }
-  if (/(festival|midnight|carnival|celebration|gala|fair)/.test(lower)) return 'Festivals';
-  if (/(sport|match|tournament|cricket|football|cup|marathon)/.test(lower)) return 'Sports';
-  return 'Concerts';
+  if (/(music|symphony|concert|jazz|acoustic|electronic|indie|soundscape)/.test(lower)) return 'Music';
+  if (/(tech|\bai\b|systems|cloud|fintech|summit|\bconf\b|workshop|hack|code|\bdev\b)/.test(lower)) return 'Technology';
+  if (/(sport|t20|cricket|football|\bcup\b|marathon|arena|match)/.test(lower)) return 'Sports';
+  if (/(comedy|stand-up|standup|improv|gala)/.test(lower)) return 'Comedy';
+  if (/(\bart\b|\barts\b|design|sculpture|expo|gallery|exhibition)/.test(lower)) return 'Arts & Design';
+  return 'General';
 }
 
 router.get('/analytics', async (req, res) => {
