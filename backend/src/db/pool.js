@@ -10,7 +10,7 @@ const isLocalDb =
 const pool = new Pool({
   connectionString: databaseUrl,
   ssl: isLocalDb ? false : { rejectUnauthorized: false },
-  max: 10,
+  max: 5,
   idleTimeoutMillis: 60000,
   connectionTimeoutMillis: 30000,
   keepAlive: true,
@@ -44,13 +44,15 @@ function isTransientDbError(err) {
   );
 }
 
+const RETRY_DELAYS_MS = [250, 600, 1200];
+
 async function resilientQuery(text, params) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     try {
       return await pool.query(text, params);
     } catch (err) {
-      if (attempt === 0 && isTransientDbError(err)) {
-        await new Promise((r) => setTimeout(r, 150));
+      if (attempt < RETRY_DELAYS_MS.length && isTransientDbError(err)) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
         continue;
       }
       throw err;
@@ -59,11 +61,11 @@ async function resilientQuery(text, params) {
 }
 
 /**
- * Acquires a pool client and executes BEGIN, retrying on stale/dropped sockets
- * before any transaction work begins.
+ * Acquires a pool client and executes BEGIN, retrying on transient DNS/socket
+ * drops before any transaction work begins.
  */
 async function beginResilientTransaction() {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     let client;
     try {
       client = await pool.connect();
@@ -73,8 +75,8 @@ async function beginResilientTransaction() {
       if (client) {
         client.release(true);
       }
-      if (attempt === 0 && isTransientDbError(err)) {
-        await new Promise((r) => setTimeout(r, 150));
+      if (attempt < RETRY_DELAYS_MS.length && isTransientDbError(err)) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
         continue;
       }
       throw err;
@@ -83,11 +85,11 @@ async function beginResilientTransaction() {
 }
 
 /**
- * Runs a read/idempotent transaction callback with one automatic retry on transient
+ * Runs a read/idempotent transaction callback with retries on transient
  * socket/DNS errors (e.g. Neon pooler closing an idle socket).
  */
 async function withResilientTransaction(fn) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     let client;
     let destroyClient = false;
     try {
@@ -105,8 +107,8 @@ async function withResilientTransaction(fn) {
           destroyClient = true;
         }
       }
-      if (attempt === 0 && destroyClient) {
-        await new Promise((r) => setTimeout(r, 150));
+      if (attempt < RETRY_DELAYS_MS.length && destroyClient) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
         continue;
       }
       throw err;
@@ -116,9 +118,21 @@ async function withResilientTransaction(fn) {
   }
 }
 
+async function warmupPool(count = 2) {
+  try {
+    const clients = await Promise.all(
+      Array.from({ length: count }, () => pool.connect())
+    );
+    await Promise.all(clients.map((c) => c.query('SELECT 1').finally(() => c.release())));
+  } catch (_) {
+    // non-fatal; pool will connect lazily on demand
+  }
+}
+
 pool.resilientQuery = resilientQuery;
 pool.beginResilientTransaction = beginResilientTransaction;
 pool.withResilientTransaction = withResilientTransaction;
 pool.isTransientDbError = isTransientDbError;
+pool.warmupPool = warmupPool;
 
 module.exports = pool;

@@ -53,6 +53,7 @@ app.use((err, req, res, next) => {
 if (require.main === module) {
   const server = app.listen(PORT, () => {
     console.log(`Event Seat Booking API running on http://localhost:${PORT}`);
+    pool.warmupPool(2);
     startSweeper();
   });
 

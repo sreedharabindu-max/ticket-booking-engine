@@ -1,0 +1,14 @@
+{
+  "name": "event-seat-booking",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root workspace helper scripts for SeatLock event seat booking backend and frontend.",
+  "scripts": {
+    "migrate": "npm --prefix backend run migrate",
+    "test": "npm --prefix backend test",
+    "start": "npm --prefix backend start",
+    "dev:backend": "npm --prefix backend start",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build"
+  }
+}
