@@ -32,7 +32,7 @@ export default function TicketModal({ booking, user, onClose, onCopyId }) {
           <h3>Digital Event Pass</h3>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-dark"
             style={{ padding: '0.35rem 0.65rem' }}
             onClick={onClose}
           >
@@ -82,15 +82,16 @@ export default function TicketModal({ booking, user, onClose, onCopyId }) {
           <strong>Idempotency Key:</strong> <code>{booking.idempotency_key}</code>
         </div>
 
-        <div className="modal-actions">
+        <div style={{ display: 'flex', gap: '0.65rem' }}>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-dark"
+            style={{ flex: 1 }}
             onClick={() => onCopyId(booking.id)}
           >
             Copy Booking ID
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+          <button type="button" className="btn btn-pink" style={{ flex: 1 }} onClick={() => window.print()}>
             Print Pass
           </button>
         </div>

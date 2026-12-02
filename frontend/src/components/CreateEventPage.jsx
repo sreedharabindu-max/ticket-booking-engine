@@ -48,25 +48,21 @@ export default function CreateEventPage({ token, onCreated, notify }) {
   };
 
   return (
-    <div className="host-card">
-      <div className="auth-hero">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <div className="brand-logo-box" style={{ width: '32px', height: '32px', fontSize: '0.82rem' }}>
-            SL
-          </div>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>SeatLock</div>
-            <div style={{ fontSize: '0.68rem', opacity: 0.85 }}>Lock Seats. Zero Oversell.</div>
-          </div>
-        </div>
-        <h1>Host a Limited-Capacity Event</h1>
-        <p>
-          Publish on SeatLock. All holds and confirmations run inside PostgreSQL row-locked
-          transactions with zero oversell.
+    <div className="dark-panel" style={{ maxWidth: '580px', margin: '0 auto' }}>
+      <div style={{ marginBottom: '1.25rem' }}>
+        <span className="badge badge-pink" style={{ marginBottom: '0.5rem' }}>
+          HOST EVENT
+        </span>
+        <h2 className="serif" style={{ margin: '0 0 0.3rem', fontSize: '1.55rem' }}>
+          Host a Limited-Capacity Event
+        </h2>
+        <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+          All holds and confirmations run inside PostgreSQL row-locked transactions with zero
+          oversell.
         </p>
       </div>
 
-      <form className="auth-body" onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label htmlFor="host-title">Event Title</label>
           <input
@@ -132,12 +128,12 @@ export default function CreateEventPage({ token, onCreated, notify }) {
             onChange={(e) => setCapacity(e.target.value)}
             required
           />
-          <div className="capacity-chips">
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
             {QUICK_CAPACITIES.map((qty) => (
               <button
                 key={qty}
                 type="button"
-                className={`cap-chip ${Number(capacity) === qty ? 'active' : ''}`}
+                className={`city-chip ${Number(capacity) === qty ? 'active' : ''}`}
                 onClick={() => setCapacity(qty)}
               >
                 {qty} seats
@@ -158,7 +154,7 @@ export default function CreateEventPage({ token, onCreated, notify }) {
           />
         </div>
 
-        <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
+        <button type="submit" className="btn btn-pink btn-full" disabled={submitting}>
           {submitting ? 'Publishing Event...' : 'Publish Event'}
         </button>
       </form>

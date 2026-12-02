@@ -38,7 +38,7 @@ export default function SeatMapModal({ event, onHoldSeats, onClose }) {
           </div>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-dark"
             style={{ padding: '0.35rem 0.65rem' }}
             onClick={onClose}
           >
@@ -46,26 +46,28 @@ export default function SeatMapModal({ event, onHoldSeats, onClose }) {
           </button>
         </div>
 
-        <div className="seat-legend">
-          <span className="legend-item">
-            <span className="legend-swatch" style={{ background: '#ffffff', border: '1px solid #cbd5e1' }} />
+        <div className="hall-legend" style={{ marginBottom: '0.85rem' }}>
+          <span>
+            <span className="dot" style={{ background: '#10b981' }} />
             Available ({event.available_seats})
           </span>
-          <span className="legend-item">
-            <span className="legend-swatch" style={{ background: 'var(--primary)' }} />
+          <span>
+            <span className="dot" style={{ background: 'var(--pink)' }} />
             Selected ({selectedSeats.length})
           </span>
-          <span className="legend-item">
-            <span className="legend-swatch" style={{ background: 'var(--warning-soft)', border: '1px solid #fde68a' }} />
+          <span>
+            <span className="dot" style={{ background: '#f59e0b' }} />
             Active Hold ({event.active_holds})
           </span>
-          <span className="legend-item">
-            <span className="legend-swatch" style={{ background: 'var(--success-soft)', border: '1px solid #a7f3d0' }} />
+          <span>
+            <span className="dot" style={{ background: '#64748b' }} />
             Confirmed ({event.confirmed_bookings})
           </span>
         </div>
 
-        <div className="stage-banner">STAGE / MAIN VENUE</div>
+        <div className="stage-box flat" style={{ maxWidth: '100%', padding: '0.55rem' }}>
+          <div className="stage-tag">STAGE / MAIN VENUE</div>
+        </div>
 
         <div className="seat-map-grid">
           {Array.from({ length: displayTotal }, (_, i) => {
@@ -97,13 +99,14 @@ export default function SeatMapModal({ event, onHoldSeats, onClose }) {
           })}
         </div>
 
-        <div className="modal-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => setSelectedSeats([])}>
+        <div style={{ display: 'flex', gap: '0.65rem' }}>
+          <button type="button" className="btn btn-dark" style={{ flex: 1 }} onClick={() => setSelectedSeats([])}>
             Clear Selection
           </button>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-pink"
+            style={{ flex: 1 }}
             disabled={selectedSeats.length === 0 || submitting}
             onClick={handleConfirmHold}
           >

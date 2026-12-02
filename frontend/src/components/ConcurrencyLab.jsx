@@ -219,13 +219,13 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
 
   return (
     <div className="stack">
-      <div className="card">
-        <div className="section-header" style={{ marginBottom: '0.65rem' }}>
-          <h2>Platform Telemetry &amp; Concurrency Lab</h2>
+      <div className="dark-panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
+          <h2 className="serif" style={{ margin: 0 }}>Platform Telemetry &amp; Concurrency Lab</h2>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               type="button"
-              className="btn btn-coral"
+              className="btn btn-pink"
               onClick={handleSeedDemoEvents}
               disabled={seeding}
             >
@@ -233,7 +233,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
             </button>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-dark"
               onClick={loadAnalytics}
               disabled={loadingAnalytics}
             >
@@ -243,45 +243,37 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
         </div>
 
         {analytics && (
-          <div className="metrics-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
-            <div className="metric-box">
-              <div className="metric-val">{analytics.total_users}</div>
-              <div className="metric-label">Registered Users</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.75rem' }}>
+            <div className="kpi-dark-card">
+              <div className="kpi-dark-num">{analytics.total_users}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Registered Users</div>
             </div>
-            <div className="metric-box">
-              <div className="metric-val">{analytics.total_events}</div>
-              <div className="metric-label">Total Events</div>
+            <div className="kpi-dark-card">
+              <div className="kpi-dark-num">{analytics.total_events}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Total Events</div>
             </div>
-            <div className="metric-box">
-              <div className="metric-val" style={{ color: 'var(--primary)' }}>
-                {utilizationPct}%
-              </div>
-              <div className="metric-label">Seat Utilization</div>
+            <div className="kpi-dark-card">
+              <div className="kpi-dark-num" style={{ color: 'var(--pink)' }}>{utilizationPct}%</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Seat Utilization</div>
             </div>
-            <div className="metric-box">
-              <div className="metric-val" style={{ color: 'var(--warning)' }}>
-                {analytics.expired_holds}
-              </div>
-              <div className="metric-label">Auto-Expired</div>
+            <div className="kpi-dark-card">
+              <div className="kpi-dark-num" style={{ color: 'var(--amber)' }}>{analytics.expired_holds}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Auto-Expired</div>
             </div>
-            <div className="metric-box">
-              <div className="metric-val" style={{ color: 'var(--accent)' }}>
-                {analytics.waiting_users}
-              </div>
-              <div className="metric-label">Waitlisted</div>
+            <div className="kpi-dark-card">
+              <div className="kpi-dark-num">{analytics.waiting_users}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Waitlisted</div>
             </div>
-            <div className="metric-box">
-              <div className="metric-val" style={{ color: 'var(--success)' }}>
-                {analytics.sse_clients}
-              </div>
-              <div className="metric-label">SSE Streams</div>
+            <div className="kpi-dark-card">
+              <div className="kpi-dark-num" style={{ color: 'var(--green)' }}>{analytics.sse_clients}</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>SSE Streams</div>
             </div>
           </div>
         )}
       </div>
 
       <div className="lab-grid">
-        <div className="card">
+        <div className="dark-panel">
           <h3 style={{ marginTop: 0 }}>G1: Concurrent Seat Race Simulator</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
             Creates a fresh event and fires parallel 1-seat hold requests simultaneously using{' '}
@@ -315,7 +307,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
 
           <button
             type="button"
-            className="btn btn-primary btn-full"
+            className="btn btn-pink btn-full"
             disabled={runningRace}
             onClick={runRaceSimulation}
           >
@@ -337,28 +329,28 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
                     : `Release ${raceResult.holdIds.length} Simulation Hold(s)`}
                 </button>
               )}
-              <div className="metrics-grid" style={{ marginBottom: '0.75rem' }}>
-                <div className="metric-box">
-                  <div className="metric-val" style={{ color: 'var(--success)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                <div className="kpi-dark-card" style={{ padding: '0.55rem', textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, color: 'var(--green)' }}>
                     {raceResult.heldCount}
                   </div>
-                  <div className="metric-label">Succeeded (201)</div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Succeeded (201)</div>
                 </div>
-                <div className="metric-box">
-                  <div className="metric-val" style={{ color: 'var(--danger)' }}>
+                <div className="kpi-dark-card" style={{ padding: '0.55rem', textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, color: 'var(--danger)' }}>
                     {raceResult.conflictCount}
                   </div>
-                  <div className="metric-label">Blocked (409)</div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Blocked (409)</div>
                 </div>
-                <div className="metric-box">
-                  <div className="metric-val">{raceResult.availableSeats}</div>
-                  <div className="metric-label">Available Left</div>
+                <div className="kpi-dark-card" style={{ padding: '0.55rem', textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800 }}>{raceResult.availableSeats}</div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Available Left</div>
                 </div>
-                <div className="metric-box">
-                  <div className="metric-val" style={{ color: 'var(--success)' }}>
+                <div className="kpi-dark-card" style={{ padding: '0.55rem', textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, color: 'var(--green)' }}>
                     {raceResult.reconciled ? 'EXACT' : 'ERR'}
                   </div>
-                  <div className="metric-label">G5 Book Check</div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>G5 Book Check</div>
                 </div>
               </div>
 
@@ -397,7 +389,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
         </div>
 
         <div className="stack" style={{ gap: '1rem' }}>
-          <div className="card">
+          <div className="dark-panel">
             <h3 style={{ marginTop: 0 }}>G3: Double-Click Idempotency Test</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
               Holds 1 seat, generates one <code>idempotency_key</code>, and fires 2 simultaneous{' '}
@@ -437,7 +429,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
             )}
           </div>
 
-          <div className="card">
+          <div className="dark-panel">
             <h3 style={{ marginTop: 0 }}>Gate Check-In Pass Verifier</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
               Verify any Booking ID against PostgreSQL before entry.
@@ -469,7 +461,7 @@ export default function ConcurrencyLab({ token, bookings = [], onRefresh, notify
                   style={{ flex: 1 }}
                   required
                 />
-                <button type="submit" className="btn btn-primary" disabled={verifying}>
+                <button type="submit" className="btn btn-pink" disabled={verifying}>
                   {verifying ? 'Checking...' : 'Verify'}
                 </button>
               </div>

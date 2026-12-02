@@ -1,47 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, API_URL } from './api';
 import AuthView from './components/AuthView';
-import EventsDashboard from './components/EventsDashboard';
-import CreateEventPage from './components/CreateEventPage';
+import DiscoverPage from './components/DiscoverPage';
+import AttendeeHub from './components/AttendeeHub';
 import ActiveHoldModal from './components/ActiveHoldModal';
-import MyBookingsPage from './components/MyBookingsPage';
-import ConcurrencyLab from './components/ConcurrencyLab';
+import EventDetailsModal from './components/EventDetailsModal';
+import SeatMapModal from './components/SeatMapModal';
+import EventLedgerModal from './components/EventLedgerModal';
+import SeatLockAiWidget from './components/SeatLockAiWidget';
 import CountdownTimer from './components/CountdownTimer';
 
 const TOKEN_KEY = 'seatlock_token';
 const USER_KEY = 'seatlock_user';
 const THEME_KEY = 'seatlock_theme';
 const SAVED_KEY = 'seatlock_saved_events';
-const SOUND_KEY = 'seatlock_sound_alerts';
-
-function getInitials(nameOrEmail = 'U') {
-  const parts = String(nameOrEmail).trim().split(/\s+/);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return String(nameOrEmail).slice(0, 2).toUpperCase();
-}
-
-function playChime() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const now = ctx.currentTime;
-    [523.25, 659.25].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.08);
-      gain.gain.setValueAtTime(0.06, now + idx * 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.08);
-      osc.stop(now + idx * 0.08 + 0.26);
-    });
-  } catch {
-    // ignore browser audio restriction
-  }
-}
+const PROFILE_KEY = 'seatlock_profile';
 
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '');
@@ -54,10 +27,18 @@ export default function App() {
     }
   });
 
-  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || 'light');
-  const [soundEnabled, setSoundEnabled] = useState(
-    () => localStorage.getItem(SOUND_KEY) !== 'false'
-  );
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || 'dark');
+  const [page, setPage] = useState('discover');
+  const [authInitialMode, setAuthInitialMode] = useState('login');
+  const [hubTab, setHubTab] = useState('overview');
+
+  const [events, setEvents] = useState([]);
+  const [myHolds, setMyHolds] = useState([]);
+  const [myBookings, setMyBookings] = useState([]);
+  const [waitlist, setWaitlist] = useState([]);
+  const [myLoading, setMyLoading] = useState(false);
+  const [sseConnected, setSseConnected] = useState(false);
+
   const [savedEventIds, setSavedEventIds] = useState(() => {
     try {
       const raw = localStorage.getItem(SAVED_KEY);
@@ -67,18 +48,36 @@ export default function App() {
     }
   });
 
-  const [tab, setTab] = useState('home');
-  const [activeCategory, setActiveCategory] = useState('All');
-  const [events, setEvents] = useState([]);
-  const [eventsLoading, setEventsLoading] = useState(false);
-  const [myHolds, setMyHolds] = useState([]);
-  const [myBookings, setMyBookings] = useState([]);
-  const [waitlist, setWaitlist] = useState([]);
-  const [myLoading, setMyLoading] = useState(false);
+  const [profile, setProfile] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      return raw
+        ? JSON.parse(raw)
+        : {
+            displayName: '',
+            phone: '+91 98765 43210',
+            preferredCity: 'All Cities',
+            avatarUrl: '',
+            alertBooking: true,
+            alertExpiry: true,
+          };
+    } catch {
+      return {
+        displayName: '',
+        phone: '+91 98765 43210',
+        preferredCity: 'All Cities',
+        avatarUrl: '',
+        alertBooking: true,
+        alertExpiry: true,
+      };
+    }
+  });
+
   const [activeHold, setActiveHold] = useState(null);
+  const [detailsEvent, setDetailsEvent] = useState(null);
+  const [seatMapEvent, setSeatMapEvent] = useState(null);
+  const [ledgerEvent, setLedgerEvent] = useState(null);
   const [toasts, setToasts] = useState([]);
-  const [sseConnected, setSseConnected] = useState(false);
-  const [dbHealth, setDbHealth] = useState(null);
 
   const idempotencyKeysRef = useRef({});
   const [, setIdempotencyMapVersion] = useState(0);
@@ -94,9 +93,10 @@ export default function App() {
     localStorage.setItem(SAVED_KEY, JSON.stringify(savedEventIds));
   }, [savedEventIds]);
 
-  useEffect(() => {
-    localStorage.setItem(SOUND_KEY, String(soundEnabled));
-  }, [soundEnabled]);
+  const handleSaveProfile = useCallback((nextProfile) => {
+    setProfile(nextProfile);
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile));
+  }, []);
 
   const getIdempotencyKey = useCallback((holdId) => {
     if (!idempotencyKeysRef.current[holdId]) {
@@ -109,9 +109,7 @@ export default function App() {
   const notify = useCallback((type, message) => {
     const id = `${Date.now()}-${Math.random()}`;
     setToasts((prev) => {
-      if (prev.some((t) => t.message === message && t.type === type)) {
-        return prev;
-      }
+      if (prev.some((t) => t.message === message && t.type === type)) return prev;
       return [...prev, { id, type, message }];
     });
     setTimeout(() => {
@@ -119,13 +117,16 @@ export default function App() {
     }, 5000);
   }, []);
 
-  const handleToggleSave = useCallback((eventId) => {
-    setSavedEventIds((prev) => {
-      const exists = prev.includes(eventId);
-      notify('info', exists ? 'Removed from Saved events.' : 'Event saved! Find it under Saved.');
-      return exists ? prev.filter((id) => id !== eventId) : [...prev, eventId];
-    });
-  }, [notify]);
+  const handleToggleSave = useCallback(
+    (eventId) => {
+      setSavedEventIds((prev) => {
+        const exists = prev.includes(eventId);
+        notify('info', exists ? 'Removed from Saved Events.' : 'Saved to Favorites!');
+        return exists ? prev.filter((id) => id !== eventId) : [...prev, eventId];
+      });
+    },
+    [notify]
+  );
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
@@ -136,104 +137,84 @@ export default function App() {
     setMyBookings([]);
     setWaitlist([]);
     setActiveHold(null);
+    setPage('discover');
     idempotencyKeysRef.current = {};
   }, []);
 
-  const checkHealth = useCallback(async () => {
-    try {
-      const res = await api.getHealth();
-      setDbHealth({ ok: true, latencyMs: res.latencyMs });
-    } catch {
-      setDbHealth({ ok: false, latencyMs: null });
-    }
-  }, []);
-
-  const fetchEvents = useCallback(async ({ silent = false } = {}) => {
-    if (eventsInFlightRef.current) return;
-    eventsInFlightRef.current = true;
-    setEventsLoading(true);
-    try {
-      const data = await api.getEvents();
-      setEvents(data);
-    } catch (err) {
-      if (!silent) {
-        notify('error', `Failed to load events: ${err.message}`);
+  const fetchEvents = useCallback(
+    async ({ silent = false } = {}) => {
+      if (eventsInFlightRef.current) return;
+      eventsInFlightRef.current = true;
+      try {
+        const data = await api.getEvents();
+        setEvents(data);
+      } catch (err) {
+        if (!silent) notify('error', `Failed to load events: ${err.message}`);
+      } finally {
+        eventsInFlightRef.current = false;
       }
-    } finally {
-      eventsInFlightRef.current = false;
-      setEventsLoading(false);
-    }
-  }, [notify]);
+    },
+    [notify]
+  );
 
-  const fetchMyData = useCallback(async ({ silent = false } = {}) => {
-    if (!token || myDataInFlightRef.current) return;
-    myDataInFlightRef.current = true;
-    setMyLoading(true);
-    try {
-      const [bookingsData, waitlistData] = await Promise.all([
-        api.getMyBookings(token),
-        api.getMyWaitlist(token).catch(() => []),
-      ]);
-      setMyHolds(bookingsData.holds || []);
-      setMyBookings(bookingsData.bookings || []);
-      setWaitlist(waitlistData || []);
-    } catch (err) {
-      if (err.status === 401) {
-        handleLogout();
-        notify('error', 'Session expired. Please log in again.');
-      } else if (!silent) {
-        notify('error', `Failed to load bookings: ${err.message}`);
+  const fetchMyData = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!token || myDataInFlightRef.current) return;
+      myDataInFlightRef.current = true;
+      setMyLoading(true);
+      try {
+        const [bookingsData, waitlistData] = await Promise.all([
+          api.getMyBookings(token),
+          api.getMyWaitlist(token).catch(() => []),
+        ]);
+        setMyHolds(bookingsData.holds || []);
+        setMyBookings(bookingsData.bookings || []);
+        setWaitlist(waitlistData || []);
+      } catch (err) {
+        if (err.status === 401) {
+          handleLogout();
+          notify('error', 'Session expired. Please sign in again.');
+        } else if (!silent) {
+          notify('error', `Failed to load bookings: ${err.message}`);
+        }
+      } finally {
+        myDataInFlightRef.current = false;
+        setMyLoading(false);
       }
-    } finally {
-      myDataInFlightRef.current = false;
-      setMyLoading(false);
-    }
-  }, [token, handleLogout, notify]);
+    },
+    [token, handleLogout, notify]
+  );
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([
-      fetchEvents(),
-      token ? fetchMyData() : Promise.resolve(),
-      checkHealth(),
-    ]);
-  }, [fetchEvents, fetchMyData, checkHealth, token]);
+    await Promise.all([fetchEvents({ silent: true }), token ? fetchMyData({ silent: true }) : Promise.resolve()]);
+  }, [fetchEvents, fetchMyData, token]);
 
   useEffect(() => {
-    checkHealth();
-    if (!token) return undefined;
-    fetchEvents();
-    fetchMyData();
-  }, [token, fetchEvents, fetchMyData, checkHealth]);
+    fetchEvents({ silent: true });
+    if (token) fetchMyData({ silent: true });
+  }, [token, fetchEvents, fetchMyData]);
 
   useEffect(() => {
-    if (!token) return undefined;
     const interval = setInterval(() => {
       fetchEvents({ silent: true });
-      fetchMyData({ silent: true });
+      if (token) fetchMyData({ silent: true });
     }, 5000);
     return () => clearInterval(interval);
   }, [token, fetchEvents, fetchMyData]);
 
   useEffect(() => {
-    if (!token || typeof EventSource === 'undefined') {
+    if (typeof EventSource === 'undefined') {
       setSseConnected(false);
       return undefined;
     }
 
     const source = new EventSource(`${API_URL}/api/events/stream`);
-
-    source.addEventListener('connected', () => {
-      setSseConnected(true);
-    });
-
+    source.addEventListener('connected', () => setSseConnected(true));
     source.addEventListener('inventory_update', () => {
       fetchEvents({ silent: true });
-      fetchMyData({ silent: true });
+      if (token) fetchMyData({ silent: true });
     });
-
-    source.onerror = () => {
-      setSseConnected(false);
-    };
+    source.onerror = () => setSseConnected(false);
 
     return () => {
       source.close();
@@ -241,18 +222,68 @@ export default function App() {
     };
   }, [token, fetchEvents, fetchMyData]);
 
+  const handleNavigate = (target) => {
+    if (target === 'dashboard') {
+      if (!token) {
+        setAuthInitialMode('login');
+        setPage('auth');
+        return;
+      }
+      setHubTab('overview');
+      setPage('dashboard');
+      return;
+    }
+    if (target === 'host') {
+      if (!token) {
+        setAuthInitialMode('login');
+        setPage('auth');
+        return;
+      }
+      setHubTab('host');
+      setPage('dashboard');
+      return;
+    }
+    if (target === 'holds' || target === 'lab') {
+      if (!token) {
+        setAuthInitialMode('login');
+        setPage('auth');
+        return;
+      }
+      setHubTab(target);
+      setPage('dashboard');
+      return;
+    }
+    setPage(target);
+  };
+
   const handleAuthSuccess = (newToken, newUser) => {
     localStorage.setItem(TOKEN_KEY, newToken);
     localStorage.setItem(USER_KEY, JSON.stringify(newUser));
     setToken(newToken);
     setUser(newUser);
-    setTab('home');
+    setHubTab('overview');
+    setPage('dashboard');
   };
 
-  const handleHoldCreated = (hold, eventName) => {
-    getIdempotencyKey(hold.id);
-    setActiveHold({ hold, eventName });
-    fetchMyData({ silent: true });
+  const handleHoldSeats = async (event, seatsCount) => {
+    if (!token) {
+      setAuthInitialMode('login');
+      setPage('auth');
+      return;
+    }
+    try {
+      const hold = await api.createHold(token, {
+        event_id: event.id,
+        seats_count: seatsCount,
+      });
+      getIdempotencyKey(hold.id);
+      setActiveHold({ hold, eventName: event.name });
+      notify('success', `Locked ${hold.seats_count} seat(s) for 120s!`);
+      await refreshAll();
+    } catch (err) {
+      notify('error', err.message);
+      await refreshAll();
+    }
   };
 
   const handleConfirmHold = async (hold, idempotencyKey) => {
@@ -261,8 +292,7 @@ export default function App() {
         hold_id: hold.id,
         idempotency_key: idempotencyKey,
       });
-      if (soundEnabled) playChime();
-      notify('success', `Booking confirmed for ${booking.seats_count} seat(s)!`);
+      notify('success', `Confirmed ${booking.seats_count} seat(s)! Pass ready.`);
       setActiveHold(null);
       await refreshAll();
     } catch (err) {
@@ -273,9 +303,9 @@ export default function App() {
 
   const handleExtendHold = async (holdId) => {
     try {
-      const updatedHold = await api.extendHold(token, holdId);
-      setActiveHold((prev) => (prev ? { ...prev, hold: updatedHold } : null));
-      notify('success', 'Hold extended by +1 minute!');
+      const updated = await api.extendHold(token, holdId);
+      setActiveHold((prev) => (prev ? { ...prev, hold: updated } : null));
+      notify('success', 'Hold extended by +60 seconds!');
       await refreshAll();
     } catch (err) {
       notify('error', err.message);
@@ -286,7 +316,7 @@ export default function App() {
   const handleCancelHold = async (holdId) => {
     try {
       await api.cancelHold(token, holdId);
-      notify('info', 'Hold cancelled and seats returned to event inventory.');
+      notify('info', 'Hold cancelled and seats restored.');
       setActiveHold(null);
       await refreshAll();
     } catch (err) {
@@ -298,7 +328,7 @@ export default function App() {
   const handleCancelBooking = async (bookingId) => {
     try {
       await api.cancelBooking(token, bookingId);
-      notify('info', 'Booking cancelled and seats returned to event inventory.');
+      notify('info', 'Booking cancelled and seats restored.');
       await refreshAll();
     } catch (err) {
       notify('error', err.message);
@@ -309,7 +339,7 @@ export default function App() {
   const handleJoinWaitlist = async (eventId, desiredSeats) => {
     try {
       await api.joinWaitlist(token, eventId, desiredSeats);
-      notify('success', 'Joined waitlist! You will be alerted as soon as seats open.');
+      notify('success', 'Joined waitlist! You will be alerted when seats open.');
       await fetchMyData({ silent: true });
     } catch (err) {
       notify('error', err.message);
@@ -333,9 +363,9 @@ export default function App() {
         seats_count: item.desired_seats,
       });
       await api.leaveWaitlist(token, item.event_id, true).catch(() => {});
-      if (soundEnabled) playChime();
-      notify('success', `Claimed ${hold.seats_count} waitlist seat(s) for "${item.event_name}"!`);
-      handleHoldCreated(hold, item.event_name);
+      getIdempotencyKey(hold.id);
+      setActiveHold({ hold, eventName: item.event_name });
+      notify('success', `Claimed ${hold.seats_count} waitlist seat(s)!`);
       await refreshAll();
     } catch (err) {
       notify('error', err.message);
@@ -346,125 +376,127 @@ export default function App() {
   const activeHoldsList = myHolds.filter(
     (h) => h.status === 'ACTIVE' && new Date(h.expires_at).getTime() > Date.now()
   );
-  const activeHoldCount = activeHoldsList.length;
+  const confirmedBookingsList = myBookings.filter((b) => b.status === 'CONFIRMED');
   const dockHold = !activeHold && activeHoldsList.length > 0 ? activeHoldsList[0] : null;
-  const displayName = user?.name || user?.email || 'User';
+
+  const scrollToSection = (id) => {
+    setPage('discover');
+    setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  };
 
   return (
-    <div className="app-shell">
-      <div className="bg-canvas" aria-hidden="true">
-        <div className="bg-orb bg-orb-1" />
-        <div className="bg-orb bg-orb-2" />
-        <div className="bg-orb bg-orb-3" />
-        <div className="bg-grid" />
-      </div>
+    <div>
+      {page !== 'dashboard' && (
+        <header className="top-nav">
+          <div className="top-nav-inner">
+            <button
+              type="button"
+              className="brand-mark"
+              onClick={() => setPage('discover')}
+            >
+              <span style={{ color: 'var(--pink)', fontSize: '1.15rem' }}>&#127903;</span>
+              <span className="brand-wordmark">SEATLOCK</span>
+            </button>
 
-      <header className="navbar">
-        <div className="navbar-inner">
-          <div className="brand-wrap" onClick={() => token && setTab('home')}>
-            <div className="brand-logo-box">SL</div>
-            <div>
-              <div className="brand-title">
-                Seat<span>Lock</span>
-              </div>
-              <div className="brand-subtitle">Lock Seats. Zero Oversell.</div>
-            </div>
-          </div>
-
-          {token && (
-            <nav className="nav-tabs">
+            <nav className="top-nav-links">
               <button
                 type="button"
-                className={`nav-tab ${tab === 'home' ? 'active' : ''}`}
-                onClick={() => setTab('home')}
+                className={`top-nav-link ${page === 'discover' ? 'active' : ''}`}
+                onClick={() => setPage('discover')}
               >
-                Home
+                Discover
               </button>
               <button
                 type="button"
-                className={`nav-tab ${tab === 'explore' ? 'active' : ''}`}
-                onClick={() => setTab('explore')}
+                className={`top-nav-link ${page === 'events' ? 'active' : ''}`}
+                onClick={() => setPage('events')}
               >
-                Explore Events
+                Events
               </button>
               <button
                 type="button"
-                className={`nav-tab ${tab === 'bookings' ? 'active' : ''}`}
-                onClick={() => {
-                  setTab('bookings');
-                  fetchMyData();
-                }}
+                className="top-nav-link"
+                onClick={() => scrollToSection('how-it-works')}
               >
-                My Bookings
-                {activeHoldCount > 0 && (
-                  <span className="badge badge-active">{activeHoldCount}</span>
-                )}
+                How It Works
               </button>
               <button
                 type="button"
-                className={`nav-tab ${tab === 'create' ? 'active' : ''}`}
-                onClick={() => setTab('create')}
+                className="top-nav-link"
+                onClick={() => scrollToSection('about-section')}
               >
-                + Create Event
-              </button>
-              <button
-                type="button"
-                className={`nav-tab ${tab === 'lab' ? 'active' : ''}`}
-                onClick={() => setTab('lab')}
-              >
-                Lab
+                About
               </button>
             </nav>
-          )}
 
-          <div className="nav-user">
-            {dbHealth && (
+            <div className="top-nav-actions">
               <button
                 type="button"
-                className={`health-pill ${dbHealth.ok ? 'ok' : 'down'}`}
-                onClick={checkHealth}
-                title="Click to ping PostgreSQL health"
+                className="icon-circle-btn"
+                onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                title="Toggle Dark / Light Theme"
               >
-                <span className="health-dot" />
-                {dbHealth.ok ? `DB ${dbHealth.latencyMs}ms` : 'DB Offline'}
+                {theme === 'dark' ? '\u2600' : '\u263E'}
               </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ padding: '0.36rem 0.65rem', fontSize: '0.78rem' }}
-              onClick={() => setSoundEnabled((prev) => !prev)}
-              title="Toggle booking confirmation sound alerts"
-            >
-              {soundEnabled ? 'Sound On' : 'Muted'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ padding: '0.36rem 0.65rem', fontSize: '0.78rem' }}
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-            >
-              {theme === 'light' ? 'Dark' : 'Light'}
-            </button>
-            {token && (
-              <>
-                <span className="user-avatar-chip">
-                  <span className="user-avatar-circle">{getInitials(displayName)}</span>
-                  <span>{displayName}</span>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ padding: '0.4rem 0.78rem', fontSize: '0.8rem' }}
-                  onClick={handleLogout}
-                >
-                  Log Out
-                </button>
-              </>
-            )}
+
+              {token ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-dark"
+                    style={{ padding: '0.42rem 0.9rem', fontSize: '0.8rem' }}
+                    onClick={() => handleNavigate('holds')}
+                  >
+                    My Holds ({activeHoldsList.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-white"
+                    style={{ padding: '0.42rem 0.95rem', fontSize: '0.8rem' }}
+                    onClick={() => handleNavigate('dashboard')}
+                  >
+                    Dashboard
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-dark"
+                    style={{ padding: '0.42rem 0.85rem', fontSize: '0.8rem' }}
+                    onClick={handleLogout}
+                  >
+                    Log out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="top-nav-link"
+                    onClick={() => {
+                      setAuthInitialMode('login');
+                      setPage('auth');
+                    }}
+                  >
+                    Login
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-pink"
+                    style={{ padding: '0.44rem 1rem', fontSize: '0.8rem' }}
+                    onClick={() => {
+                      setAuthInitialMode('signup');
+                      setPage('auth');
+                    }}
+                  >
+                    Get Started
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (
@@ -474,7 +506,6 @@ export default function App() {
               type="button"
               className="toast-close"
               onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
-              aria-label="Dismiss notification"
             >
               &times;
             </button>
@@ -482,144 +513,94 @@ export default function App() {
         ))}
       </div>
 
-      <main className="container">
-        {!token ? (
-          <AuthView onAuthSuccess={handleAuthSuccess} notify={notify} />
-        ) : tab === 'home' || tab === 'explore' ? (
-          <EventsDashboard
-            mode={tab}
-            events={events}
-            loading={eventsLoading}
-            token={token}
-            sseConnected={sseConnected}
-            waitlist={waitlist}
-            savedEventIds={savedEventIds}
-            activeCategory={activeCategory}
-            onSelectCategory={setActiveCategory}
-            onToggleSave={handleToggleSave}
-            onRefresh={refreshAll}
-            onOpenCreate={() => setTab('create')}
-            onHoldCreated={handleHoldCreated}
-            onJoinWaitlist={handleJoinWaitlist}
-            onLeaveWaitlist={handleLeaveWaitlist}
-            onClaimWaitlist={handleClaimWaitlist}
-            notify={notify}
-          />
-        ) : tab === 'create' ? (
-          <CreateEventPage
-            token={token}
-            onCreated={async () => {
-              await refreshAll();
-              setTab('home');
-            }}
-            notify={notify}
-          />
-        ) : tab === 'bookings' ? (
-          <MyBookingsPage
-            holds={myHolds}
-            bookings={myBookings}
-            loading={myLoading}
-            user={user}
-            getIdempotencyKey={getIdempotencyKey}
-            onConfirmHold={handleConfirmHold}
-            onCancelHold={handleCancelHold}
-            onExtendHold={handleExtendHold}
-            onCancelBooking={handleCancelBooking}
-            onRefresh={refreshAll}
-            notify={notify}
-          />
-        ) : (
-          <ConcurrencyLab
-            token={token}
-            bookings={myBookings}
-            onRefresh={refreshAll}
-            notify={notify}
-          />
-        )}
-      </main>
-
-      <footer className="app-footer">
-        <div className="footer-inner">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-              <div className="brand-logo-box" style={{ width: '28px', height: '28px', fontSize: '0.76rem' }}>
-                SL
-              </div>
-              <div>
-                <div className="brand-title" style={{ fontSize: '0.92rem' }}>
-                  Seat<span>Lock</span>
-                </div>
-                <div className="brand-subtitle">Lock Seats. Zero Oversell.</div>
-              </div>
-            </div>
-            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.45rem' }}>
-              Built on ACID PostgreSQL transactions, FOR UPDATE SKIP LOCKED hold recovery,
-              idempotent booking keys, and real-time SSE inventory streaming.
-            </div>
-          </div>
-
-          <div style={{ textAlign: 'right' }}>
-            <div className="footer-pills">
-              {[
-                { label: 'Concerts', bg: '#e0f2fe', color: '#0369a1' },
-                { label: 'Workshops', bg: '#d1fae5', color: '#059669' },
-                { label: 'College Events', bg: '#fef3c7', color: '#d97706' },
-                { label: 'Festivals', bg: '#ffe4e6', color: '#be123c' },
-                { label: 'Sports', bg: '#ffedd5', color: '#ea580c' },
-              ].map((chip) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  className="footer-chip"
-                  style={{
-                    background: chip.bg,
-                    color: chip.color,
-                    border: 'none',
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => {
-                    if (token) {
-                      setTab('home');
-                      setActiveCategory(chip.label);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }
-                  }}
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-              &copy; 2026 SeatLock &bull; Atomic Event Ticketing Engine
-            </div>
-          </div>
-        </div>
-      </footer>
+      {page === 'auth' ? (
+        <AuthView
+          key={authInitialMode}
+          initialMode={authInitialMode}
+          onAuthSuccess={handleAuthSuccess}
+          notify={notify}
+        />
+      ) : page === 'dashboard' && token ? (
+        <AttendeeHub
+          hubTab={hubTab}
+          setHubTab={setHubTab}
+          user={user}
+          token={token}
+          events={events}
+          holds={myHolds}
+          bookings={myBookings}
+          waitlist={waitlist}
+          savedEventIds={savedEventIds}
+          profile={profile}
+          onSaveProfile={handleSaveProfile}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          sseConnected={sseConnected}
+          loadingMy={myLoading}
+          getIdempotencyKey={getIdempotencyKey}
+          onConfirmHold={handleConfirmHold}
+          onCancelHold={handleCancelHold}
+          onExtendHold={handleExtendHold}
+          onCancelBooking={handleCancelBooking}
+          onHoldSeats={handleHoldSeats}
+          onToggleSave={handleToggleSave}
+          onOpenDetails={(ev) => setDetailsEvent(ev)}
+          onBrowseEvents={() => setPage('events')}
+          onRefresh={refreshAll}
+          onLogout={handleLogout}
+          notify={notify}
+        />
+      ) : (
+        <DiscoverPage
+          mode={page === 'events' ? 'events' : 'discover'}
+          events={events}
+          savedEventIds={savedEventIds}
+          waitlist={waitlist}
+          token={token}
+          onToggleSave={handleToggleSave}
+          onOpenDetails={(ev) => setDetailsEvent(ev)}
+          onHoldSeats={handleHoldSeats}
+          onNavigate={handleNavigate}
+          onRequireAuth={() => {
+            setAuthInitialMode('login');
+            setPage('auth');
+          }}
+          onClaimWaitlist={handleClaimWaitlist}
+        />
+      )}
 
       {dockHold && (
         <div className="hold-dock">
           <div>
-            <div style={{ fontSize: '0.82rem', opacity: 0.78 }}>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
               Active Hold ({dockHold.seats_count} seats)
             </div>
-            <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-              {dockHold.event_name} &middot;{' '}
-              <span style={{ color: '#fbbf24' }}>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+              {dockHold.event_name} &bull;{' '}
+              <span style={{ color: 'var(--amber)' }}>
                 <CountdownTimer expiresAt={dockHold.expires_at} onExpire={refreshAll} />
               </span>
             </div>
           </div>
           <button
             type="button"
-            className="btn btn-success"
+            className="btn btn-pink"
+            style={{ padding: '0.38rem 0.85rem', fontSize: '0.78rem' }}
             onClick={() =>
               setActiveHold({ hold: dockHold, eventName: dockHold.event_name })
             }
           >
-            Confirm Now
+            Confirm
           </button>
         </div>
       )}
+
+      <SeatLockAiWidget
+        events={events}
+        activeHolds={activeHoldsList}
+        confirmedBookings={confirmedBookingsList}
+        onNavigate={handleNavigate}
+      />
 
       {activeHold && (
         <ActiveHoldModal
@@ -630,6 +611,42 @@ export default function App() {
           onCancel={handleCancelHold}
           onExtend={handleExtendHold}
           onClose={() => setActiveHold(null)}
+        />
+      )}
+
+      {detailsEvent && (
+        <EventDetailsModal
+          event={events.find((e) => e.id === detailsEvent.id) || detailsEvent}
+          isSaved={savedEventIds.includes(detailsEvent.id)}
+          token={token}
+          waitlistEntry={waitlist.find((w) => w.event_id === detailsEvent.id)}
+          onToggleSave={() => handleToggleSave(detailsEvent.id)}
+          onHoldSeats={handleHoldSeats}
+          onJoinWaitlist={handleJoinWaitlist}
+          onLeaveWaitlist={handleLeaveWaitlist}
+          onOpenSeatMap={(ev) => setSeatMapEvent(ev)}
+          onOpenLedger={(ev) => setLedgerEvent(ev)}
+          onRequireAuth={() => {
+            setAuthInitialMode('login');
+            setPage('auth');
+          }}
+          onClose={() => setDetailsEvent(null)}
+          notify={notify}
+        />
+      )}
+
+      {seatMapEvent && (
+        <SeatMapModal
+          event={events.find((e) => e.id === seatMapEvent.id) || seatMapEvent}
+          onHoldSeats={handleHoldSeats}
+          onClose={() => setSeatMapEvent(null)}
+        />
+      )}
+
+      {ledgerEvent && (
+        <EventLedgerModal
+          event={ledgerEvent}
+          onClose={() => setLedgerEvent(null)}
         />
       )}
     </div>

@@ -36,7 +36,7 @@ export default function EventLedgerModal({ event, onClose }) {
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-dark"
               style={{ padding: '0.35rem 0.65rem' }}
               onClick={loadLedger}
             >
@@ -44,7 +44,7 @@ export default function EventLedgerModal({ event, onClose }) {
             </button>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-dark"
               style={{ padding: '0.35rem 0.65rem' }}
               onClick={onClose}
             >
@@ -54,35 +54,35 @@ export default function EventLedgerModal({ event, onClose }) {
         </div>
 
         {loading && !ledger ? (
-          <div className="empty-state">Loading audit ledger...</div>
+          <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}>Loading audit ledger...</div>
         ) : error ? (
-          <div className="empty-state" style={{ color: 'var(--danger)' }}>
+          <div style={{ textAlign: 'center', color: 'var(--danger)', padding: '1.5rem' }}>
             {error}
           </div>
         ) : ledger ? (
           <div className="stack" style={{ gap: '1rem' }}>
-            <div className="metrics-grid">
-              <div className="metric-box">
-                <div className="metric-val">{ledger.event.total_capacity}</div>
-                <div className="metric-label">Total Capacity</div>
+            <div className="kpi-grid-4" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 0 }}>
+              <div className="kpi-dark-card" style={{ padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{ledger.event.total_capacity}</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Total Capacity</div>
               </div>
-              <div className="metric-box">
-                <div className="metric-val" style={{ color: 'var(--primary)' }}>
+              <div className="kpi-dark-card" style={{ padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--green)' }}>
                   {ledger.event.available_seats}
                 </div>
-                <div className="metric-label">Available</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Available</div>
               </div>
-              <div className="metric-box">
-                <div className="metric-val" style={{ color: 'var(--warning)' }}>
+              <div className="kpi-dark-card" style={{ padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--amber)' }}>
                   {ledger.event.active_holds}
                 </div>
-                <div className="metric-label">Active Holds</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Active Holds</div>
               </div>
-              <div className="metric-box">
-                <div className="metric-val" style={{ color: 'var(--success)' }}>
+              <div className="kpi-dark-card" style={{ padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--pink)' }}>
                   {ledger.event.confirmed_bookings}
                 </div>
-                <div className="metric-label">Confirmed</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Confirmed</div>
               </div>
             </div>
 

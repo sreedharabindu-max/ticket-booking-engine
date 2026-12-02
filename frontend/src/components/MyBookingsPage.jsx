@@ -109,100 +109,64 @@ export default function MyBookingsPage({
 
   return (
     <div className="stack">
-      <section className="hero-banner compact">
-        <div className="hero-pill">SEATLOCK &bull; BOOKING PASSBOOK</div>
-        <div className="hero-top-row">
-          <div>
-            <h1>My Bookings &amp; Seat Holds</h1>
-            <p>
-              Confirm active holds before the TTL expires using your Idempotency-Key.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={holds.length === 0 && bookings.length === 0}
-              onClick={handleExportCsv}
-            >
-              Export CSV
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={onRefresh}>
-              Refresh Bookings
-            </button>
+      <div className="hub-banner-strip">
+        <div>
+          <span className="badge badge-pink">BOOKING PASSBOOK</span>
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+            Confirm active holds before the 120s TTL expires using your Idempotency-Key.
           </div>
         </div>
-      </section>
-
-      <div className="kpi-strip three">
-        <div className="kpi-card">
-          <div>
-            <div className="kpi-label">Active Holds</div>
-            <div className="kpi-value">{activeHolds.length}</div>
-            <div className="kpi-sub">Awaiting confirmation</div>
-          </div>
-          <div className="kpi-icon-box" style={{ background: '#fef3c7', color: '#d97706' }}>
-            &#9201;
-          </div>
-        </div>
-        <div className="kpi-card">
-          <div>
-            <div className="kpi-label">Confirmed Bookings</div>
-            <div className="kpi-value">{confirmedBookings.length}</div>
-            <div className="kpi-sub">Guaranteed seats</div>
-          </div>
-          <div className="kpi-icon-box" style={{ background: '#d1fae5', color: '#059669' }}>
-            &#128737;
-          </div>
-        </div>
-        <div className="kpi-card">
-          <div>
-            <div className="kpi-label">Cancelled Bookings</div>
-            <div className="kpi-value">{cancelledBookings.length}</div>
-            <div className="kpi-sub">Returned to inventory</div>
-          </div>
-          <div className="kpi-icon-box" style={{ background: '#ffe4e6', color: '#e11d48' }}>
-            &#127915;
-          </div>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button
+            type="button"
+            className="btn btn-dark"
+            disabled={holds.length === 0 && bookings.length === 0}
+            onClick={handleExportCsv}
+          >
+            Export CSV
+          </button>
+          <button type="button" className="btn btn-pink" onClick={onRefresh}>
+            Refresh Bookings
+          </button>
         </div>
       </div>
 
-      <section className="passbook-section">
-        <div className="passbook-section-head">
-          <h3>Active Holds ({activeHolds.length})</h3>
+      <div className="dark-panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+          <h3 className="serif" style={{ margin: 0 }}>Active Holds ({activeHolds.length})</h3>
           <span className="badge badge-active">Temporary Hold</span>
         </div>
 
         {loading && holds.length === 0 ? (
-          <div className="empty-state">Loading holds...</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Loading holds...</div>
         ) : activeHolds.length === 0 ? (
-          <div className="empty-state" style={{ textAlign: 'left', padding: '0.5rem 0' }}>
-            No active holds. Visit Explore Events to place a seat hold.
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            No active holds. Visit Explore Events or 3D Seat Explorer to place a seat hold.
           </div>
         ) : (
-          <div className="item-list">
+          <div className="stack">
             {activeHolds.map((hold) => (
               <div key={hold.id} className="list-row">
-                <div className="list-row-info">
+                <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <h4 style={{ margin: 0 }}>{hold.event_name}</h4>
-                    <span className="badge badge-available">{hold.seats_count} seat(s)</span>
+                    <strong>{hold.event_name}</strong>
+                    <span className="badge badge-pink">{hold.seats_count} seat(s)</span>
                     <span className="badge badge-active">ACTIVE</span>
                   </div>
-                  <div className="list-row-meta" style={{ marginTop: '0.35rem' }}>
-                    {hold.event_venue && <span>&#128205; {hold.event_venue}</span>}
-                    <span>Hold ID: <code>{hold.id}</code></span>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
+                    {hold.event_venue && <span>{hold.event_venue} &bull; </span>}
+                    Hold ID: <code>{hold.id}</code>
                   </div>
                 </div>
 
-                <div className="list-row-actions">
-                  <span className="timer-pill">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <span className="badge badge-active" style={{ fontSize: '0.82rem' }}>
                     <CountdownTimer expiresAt={hold.expires_at} onExpire={onRefresh} />
                   </span>
                   {(hold.extended_count || 0) === 0 && (
                     <button
                       type="button"
-                      className="btn btn-secondary"
+                      className="btn btn-dark"
                       disabled={busyId !== null}
                       onClick={() => handleExtendHold(hold.id)}
                     >
@@ -230,59 +194,50 @@ export default function MyBookingsPage({
             ))}
           </div>
         )}
-      </section>
+      </div>
 
-      <section className="passbook-section">
-        <div className="passbook-section-head">
-          <h3>Confirmed Bookings ({confirmedBookings.length})</h3>
+      <div className="dark-panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+          <h3 className="serif" style={{ margin: 0 }}>
+            Confirmed Bookings ({confirmedBookings.length})
+          </h3>
           <span className="badge badge-confirmed">CONFIRMED</span>
         </div>
 
         {loading && bookings.length === 0 ? (
-          <div className="empty-state">Loading bookings...</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Loading bookings...</div>
         ) : confirmedBookings.length === 0 ? (
-          <div className="empty-state" style={{ textAlign: 'left', padding: '0.5rem 0' }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             You have no confirmed bookings yet.
           </div>
         ) : (
-          <div className="item-list">
+          <div className="stack">
             {confirmedBookings.map((booking) => (
               <div key={booking.id} className="list-row">
-                <div className="list-row-info">
+                <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <h4 style={{ margin: 0 }}>{booking.event_name}</h4>
-                    <span className="badge badge-available">{booking.seats_count} seat(s)</span>
+                    <strong>{booking.event_name}</strong>
+                    <span className="badge badge-pink">{booking.seats_count} seat(s)</span>
                     <span className="badge badge-confirmed">CONFIRMED</span>
                   </div>
-                  <div className="list-row-meta" style={{ marginTop: '0.35rem' }}>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
                     {booking.event_date && (
-                      <span>
-                        &#128197;{' '}
-                        {new Date(booking.event_date).toLocaleString([], {
-                          month: 'numeric',
-                          day: 'numeric',
-                          year: 'numeric',
-                          hour: 'numeric',
-                          minute: '2-digit',
-                        })}
-                      </span>
+                      <span>{new Date(booking.event_date).toLocaleString()} &bull; </span>
                     )}
-                    {booking.event_venue && <span>&#128205; {booking.event_venue}</span>}
+                    {booking.event_venue && <span>{booking.event_venue}</span>}
                   </div>
-                  <div className="list-row-meta" style={{ marginTop: '0.25rem', fontSize: '0.74rem' }}>
-                    <span>Booking ID: <code>{booking.id}</code></span>
-                    <span>&bull; Hold ID: <code>{booking.hold_id}</code></span>
-                    <span>&bull; Booked {new Date(booking.created_at).toLocaleString()}</span>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                    Booking ID: <code>{booking.id}</code> &bull; Hold ID: <code>{booking.hold_id}</code>
                   </div>
                 </div>
 
-                <div className="list-row-actions">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    className="btn btn-secondary"
+                    className="btn btn-dark"
                     onClick={() => setTicketBooking(booking)}
                   >
-                    View Pass
+                    View QR Pass
                   </button>
                   <button
                     type="button"
@@ -297,15 +252,17 @@ export default function MyBookingsPage({
             ))}
           </div>
         )}
-      </section>
+      </div>
 
       {(pastHolds.length > 0 || cancelledBookings.length > 0) && (
-        <section className="passbook-section">
-          <div className="passbook-section-head">
-            <h3>History ({pastHolds.length + cancelledBookings.length})</h3>
+        <div className="dark-panel">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+            <h3 className="serif" style={{ margin: 0 }}>
+              History ({pastHolds.length + cancelledBookings.length})
+            </h3>
             <span className="badge badge-expired">Past Holds &amp; Cancellations</span>
           </div>
-          <div className="item-list">
+          <div className="stack">
             {pastHolds.map((hold) => {
               const displayStatus =
                 hold.status === 'ACTIVE' && getRemainingMs(hold.expires_at) <= 0
@@ -313,37 +270,29 @@ export default function MyBookingsPage({
                   : hold.status;
               return (
                 <div key={`past-hold-${hold.id}`} className="list-row">
-                  <div className="list-row-info">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <h4 style={{ margin: 0 }}>{hold.event_name}</h4>
-                      <span className="badge badge-available">{hold.seats_count} seat(s)</span>
-                      <span className={`badge badge-${displayStatus.toLowerCase()}`}>
-                        HOLD {displayStatus}
-                      </span>
-                    </div>
-                    <div className="list-row-meta" style={{ marginTop: '0.25rem' }}>
-                      <span>Created {new Date(hold.created_at).toLocaleString()}</span>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <strong>{hold.event_name}</strong>
+                    <span className="badge badge-pink">{hold.seats_count} seat(s)</span>
+                    <span className="badge badge-expired">HOLD {displayStatus}</span>
                   </div>
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    {new Date(hold.created_at).toLocaleString()}
+                  </span>
                 </div>
               );
             })}
             {cancelledBookings.map((booking) => (
               <div key={`cancelled-${booking.id}`} className="list-row">
-                <div className="list-row-info">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <h4 style={{ margin: 0 }}>{booking.event_name}</h4>
-                    <span className="badge badge-available">{booking.seats_count} seat(s)</span>
-                    <span className="badge badge-cancelled">BOOKING CANCELLED</span>
-                  </div>
-                  <div className="list-row-meta" style={{ marginTop: '0.25rem' }}>
-                    <span>Booking ID: <code>{booking.id}</code></span>
-                  </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <strong>{booking.event_name}</strong>
+                  <span className="badge badge-pink">{booking.seats_count} seat(s)</span>
+                  <span className="badge badge-cancelled">BOOKING CANCELLED</span>
                 </div>
+                <code style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{booking.id}</code>
               </div>
             ))}
           </div>
-        </section>
+        </div>
       )}
 
       {ticketBooking && (

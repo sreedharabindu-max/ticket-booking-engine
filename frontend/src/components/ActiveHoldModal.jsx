@@ -71,7 +71,7 @@ export default function ActiveHoldModal({
           </div>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-dark"
             style={{ padding: '0.35rem 0.65rem' }}
             onClick={onClose}
           >
@@ -124,10 +124,11 @@ export default function ActiveHoldModal({
           <strong>Idempotency Key:</strong> <code>{idempotencyKey}</code>
         </div>
 
-        <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-danger-outline"
+            style={{ flex: 1 }}
             onClick={handleCancel}
             disabled={busyAction !== null || isExpired}
           >
@@ -135,7 +136,8 @@ export default function ActiveHoldModal({
           </button>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-dark"
+            style={{ flex: 1 }}
             onClick={handleExtend}
             disabled={busyAction !== null || !canExtend}
             title={
@@ -153,6 +155,7 @@ export default function ActiveHoldModal({
           <button
             type="button"
             className="btn btn-success"
+            style={{ flex: 1 }}
             onClick={handleConfirm}
             disabled={busyAction !== null || isExpired}
           >
