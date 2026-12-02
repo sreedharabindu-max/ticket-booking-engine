@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
@@ -50,11 +52,25 @@ app.use((err, req, res, next) => {
   return res.status(500).json({ error: 'Internal server error' });
 });
 
+async function ensureSchema() {
+  try {
+    const sql = fs.readFileSync(path.join(__dirname, 'db', 'init.sql'), 'utf8');
+    await pool.withResilientTransaction(async (client) => {
+      await client.query(sql);
+    });
+    console.log('[DB] Schema verified and up to date.');
+  } catch (err) {
+    console.error('[DB] Schema auto-check failed:', err.message);
+  }
+}
+
 if (require.main === module) {
   const server = app.listen(PORT, () => {
     console.log(`Event Seat Booking API running on http://localhost:${PORT}`);
-    pool.warmupPool(2);
-    startSweeper();
+    ensureSchema().finally(() => {
+      pool.warmupPool(2);
+      startSweeper();
+    });
   });
 
   const shutdown = async () => {

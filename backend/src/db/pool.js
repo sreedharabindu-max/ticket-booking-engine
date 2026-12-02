@@ -1,11 +1,19 @@
 const { Pool } = require('pg');
 require('dotenv').config();
 
-const databaseUrl = process.env.DATABASE_URL;
+const rawDatabaseUrl = process.env.DATABASE_URL;
 const isLocalDb =
-  databaseUrl &&
-  (databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1')) &&
-  !databaseUrl.includes('sslmode=require');
+  rawDatabaseUrl &&
+  (rawDatabaseUrl.includes('localhost') || rawDatabaseUrl.includes('127.0.0.1')) &&
+  !rawDatabaseUrl.includes('sslmode=require');
+
+// Normalize sslmode=require to avoid pg-connection-string v2 deprecation warnings
+const databaseUrl =
+  rawDatabaseUrl &&
+  rawDatabaseUrl.includes('sslmode=require') &&
+  !rawDatabaseUrl.includes('uselibpqcompat=')
+    ? rawDatabaseUrl.replace('sslmode=require', 'uselibpqcompat=true&sslmode=require')
+    : rawDatabaseUrl;
 
 const pool = new Pool({
   connectionString: databaseUrl,
