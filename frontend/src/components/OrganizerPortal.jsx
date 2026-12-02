@@ -45,6 +45,7 @@ export default function OrganizerPortal({ events, bookings = [], onCreateEvent, 
         : `${cleanVenueBase}, ${city}`;
       await onCreateEvent({
         name: name.trim(),
+        city,
         venue: formattedVenue,
         event_date: eventDate.trim(),
         category,

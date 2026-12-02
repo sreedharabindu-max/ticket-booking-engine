@@ -387,7 +387,7 @@ export default function EventsDashboard({
                         style={{ width: '100%' }}
                         onClick={() => onOpenDetails(ev)}
                       >
-                        Reserve Seats
+                        Reserve / Hold Seats
                       </button>
                     )}
                   </div>

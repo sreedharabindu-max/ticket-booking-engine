@@ -114,8 +114,20 @@ router.get('/stream', (req, res) => {
   });
 });
 
+function inferCity(name = '', venue = '', explicitCity) {
+  if (typeof explicitCity === 'string' && explicitCity.trim()) {
+    return explicitCity.trim().slice(0, 80);
+  }
+  const hay = `${venue} ${name}`.toLowerCase();
+  if (/(hyderabad|shilpakala|hicc|deccan|gachibowli)/.test(hay)) return 'Hyderabad';
+  if (/(bengaluru|bangalore|palace grounds|chowdiah)/.test(hay)) return 'Bengaluru';
+  if (/(mumbai|ncpa|jio world|bandra)/.test(hay)) return 'Mumbai';
+  if (/(delhi|arun jaitley|india habitat)/.test(hay)) return 'Delhi';
+  return '';
+}
+
 router.post('/', authenticateToken, async (req, res) => {
-  const { name, total_capacity, venue, event_date, category, description, ticket_price } = req.body || {};
+  const { name, total_capacity, city, venue, event_date, category, description, ticket_price } = req.body || {};
 
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'Event name is required' });
@@ -133,6 +145,7 @@ router.post('/', authenticateToken, async (req, res) => {
 
   const cleanVenue =
     typeof venue === 'string' && venue.trim() ? venue.trim().slice(0, 200) : 'Main Auditorium';
+  const cleanCity = inferCity(name, cleanVenue, city);
   const cleanCategory = inferCategory(name, category);
   const cleanDescription =
     typeof description === 'string' ? description.trim().slice(0, 1000) : '';
@@ -146,10 +159,10 @@ router.post('/', authenticateToken, async (req, res) => {
 
   try {
     const { rows } = await pool.resilientQuery(
-      `INSERT INTO events (organizer_id, name, venue, event_date, category, description, ticket_price, total_capacity, available_seats)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
-       RETURNING id, organizer_id, name, venue, event_date, category, description, ticket_price, total_capacity, available_seats, created_at`,
-      [req.user.id, name.trim(), cleanVenue, parsedDate.toISOString(), cleanCategory, cleanDescription, price, capacity]
+      `INSERT INTO events (organizer_id, name, city, venue, event_date, category, description, ticket_price, total_capacity, available_seats)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+       RETURNING id, organizer_id, name, COALESCE(city, '') AS city, venue, event_date, category, description, ticket_price, total_capacity, available_seats, created_at`,
+      [req.user.id, name.trim(), cleanCity, cleanVenue, parsedDate.toISOString(), cleanCategory, cleanDescription, price, capacity]
     );
 
     const created = {
@@ -178,6 +191,7 @@ router.get('/', async (req, res) => {
           e.organizer_id,
           COALESCE(u.name, 'Organizer') AS organizer_name,
           e.name,
+          COALESCE(e.city, '') AS city,
           e.venue,
           e.event_date,
           e.category,
