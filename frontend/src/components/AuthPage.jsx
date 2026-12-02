@@ -76,7 +76,7 @@ export default function AuthPage({ initialTab = 'login', onAuthSuccess, onBackLa
               <div>
                 <div
                   className="mono"
-                  style={{ fontSize: '0.68rem', letterSpacing: '0.14em', color: '#a5f3fc', marginBottom: 6 }}
+                  style={{ fontSize: '0.68rem', letterSpacing: '0.14em', color: 'var(--cyan-bright)', marginBottom: 6 }}
                 >
                   HOLOGRAPHIC PASS
                 </div>
@@ -124,7 +124,7 @@ export default function AuthPage({ initialTab = 'login', onAuthSuccess, onBackLa
           {/* G1-G5 Zero-Overselling Trust Guarantee Box */}
           <div
             style={{
-              background: 'rgba(9, 13, 22, 0.72)',
+              background: 'var(--bg-inset)',
               border: '1px solid rgba(16, 185, 129, 0.3)',
               borderRadius: 18,
               padding: 18,

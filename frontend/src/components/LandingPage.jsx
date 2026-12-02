@@ -170,11 +170,12 @@ export default function LandingPage({
           {/* Isometric SVG Neon Arena */}
           <div
             style={{
-              background: 'radial-gradient(circle at 50% 45%, rgba(6,182,212,0.16), rgba(6,10,19,0.92) 72%)',
+              background: 'radial-gradient(circle at 50% 45%, rgba(6,182,212,0.18), rgba(10,17,32,0.94) 72%)',
               borderRadius: 18,
-              border: '1px solid rgba(148,163,184,0.16)',
+              border: '1px solid rgba(148,163,184,0.2)',
               padding: '18px 12px',
               textAlign: 'center',
+              color: '#f8fafc',
             }}
           >
             <svg viewBox="0 0 420 260" width="100%" height="230" aria-label="Interactive 3D Arena Stage">
@@ -273,8 +274,8 @@ export default function LandingPage({
               }}
             >
               <div style={{ textAlign: 'left' }}>
-                <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>{topEvent.name}</div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#f8fafc' }}>{topEvent.name}</div>
+                <div style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>
                   {topEvent.venue || 'Main Arena'} •{' '}
                   {Number(topEvent.ticket_price) > 0 ? `₹${topEvent.ticket_price}` : 'Free'}
                 </div>

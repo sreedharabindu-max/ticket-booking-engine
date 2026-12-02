@@ -5,19 +5,13 @@ import { EVENT_CATEGORIES, FILTER_CITIES, inferEventCategory, inferEventCity } f
 const CITIES = FILTER_CITIES;
 const CATEGORIES = ['All', ...EVENT_CATEGORIES];
 
-const BANNER_STYLES = {
-  Music:
-    'radial-gradient(circle at 20% 25%, rgba(16,185,129,0.52), transparent 52%), radial-gradient(circle at 80% 35%, rgba(6,182,212,0.48), transparent 52%), linear-gradient(135deg, #061b26 0%, #0d2b36 55%, #111827 100%)',
-  Technology:
-    'radial-gradient(circle at 25% 25%, rgba(6,182,212,0.54), transparent 55%), radial-gradient(circle at 80% 70%, rgba(16,185,129,0.42), transparent 55%), linear-gradient(135deg, #091326 0%, #0c2638 60%, #090d16 100%)',
-  Sports:
-    'radial-gradient(circle at 25% 30%, rgba(16,185,129,0.56), transparent 52%), radial-gradient(circle at 75% 25%, rgba(245,158,11,0.38), transparent 52%), linear-gradient(135deg, #06211c 0%, #0e1c2f 65%, #090d16 100%)',
-  Comedy:
-    'radial-gradient(circle at 25% 25%, rgba(245,158,11,0.45), transparent 55%), radial-gradient(circle at 80% 35%, rgba(6,182,212,0.4), transparent 52%), linear-gradient(135deg, #1b1414 0%, #172133 65%, #090d16 100%)',
-  'Arts & Design':
-    'radial-gradient(circle at 30% 20%, rgba(168,85,247,0.44), transparent 52%), radial-gradient(circle at 75% 60%, rgba(16,185,129,0.42), transparent 52%), linear-gradient(135deg, #16122b 0%, #102430 60%, #090d16 100%)',
-  General:
-    'radial-gradient(circle at 25% 25%, rgba(16,185,129,0.46), transparent 55%), radial-gradient(circle at 80% 70%, rgba(6,182,212,0.4), transparent 52%), linear-gradient(135deg, #0d172a 0%, #090d16 100%)',
+const BANNER_CLASS_MAP = {
+  Music: 'ev-banner-Music',
+  Technology: 'ev-banner-Technology',
+  Sports: 'ev-banner-Sports',
+  Comedy: 'ev-banner-Comedy',
+  'Arts & Design': 'ev-banner-Arts',
+  General: 'ev-banner-General',
 };
 
 export default function EventsDashboard({
@@ -261,8 +255,7 @@ export default function EventsDashboard({
             return (
               <article key={ev.id} className="ev-card">
                 <div
-                  className="ev-banner"
-                  style={{ backgroundImage: BANNER_STYLES[cat] || BANNER_STYLES.General }}
+                  className={`ev-banner ${BANNER_CLASS_MAP[cat] || 'ev-banner-General'}`}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', gap: 6 }}>
