@@ -41,7 +41,7 @@ export default function EventLedgerModal({ event, onClose }) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <span className={`badge-pill ${reconciled ? 'badge-published' : 'badge-danger'}`}>
+          <span className={`badge-pill ${reconciled ? 'badge-emerald' : 'badge-danger'}`}>
             <ShieldCheck size={13} /> G5 AUDIT RECONCILIATION
           </span>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
@@ -49,7 +49,7 @@ export default function EventLedgerModal({ event, onClose }) {
           </button>
         </div>
 
-        <h3 className="serif-display" style={{ margin: '0 0 12px', fontSize: '1.45rem' }}>
+        <h3 className="display-font" style={{ margin: '0 0 14px', fontSize: '1.4rem' }}>
           {ev.name}
         </h3>
 
@@ -58,24 +58,19 @@ export default function EventLedgerModal({ event, onClose }) {
             display: 'grid',
             gridTemplateColumns: 'repeat(4, 1fr)',
             gap: 10,
-            marginBottom: 16,
+            marginBottom: 14,
           }}
         >
           {[
-            { label: 'Available', val: available, color: 'var(--emerald-bright)' },
-            { label: 'Active Holds', val: activeHolds, color: 'var(--amber)' },
-            { label: 'Confirmed', val: confirmed, color: 'var(--sky)' },
             { label: 'Capacity', val: capacity, color: 'var(--text)' },
+            { label: 'Available', val: available, color: 'var(--emerald-bright)' },
+            { label: 'Held', val: activeHolds, color: 'var(--amber)' },
+            { label: 'Booked', val: confirmed, color: 'var(--cyan-bright)' },
           ].map((k) => (
             <div
               key={k.label}
-              style={{
-                padding: 12,
-                borderRadius: 12,
-                background: 'var(--bg-input)',
-                border: '1px solid var(--border)',
-                textAlign: 'center',
-              }}
+              className="glass-panel"
+              style={{ padding: 12, borderRadius: 12, textAlign: 'center' }}
             >
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{k.label}</div>
               <div className="mono" style={{ fontSize: '1.25rem', fontWeight: 800, color: k.color }}>
@@ -91,28 +86,30 @@ export default function EventLedgerModal({ event, onClose }) {
             padding: '10px 14px',
             borderRadius: 12,
             background: 'var(--emerald-soft)',
+            border: '1px solid rgba(16, 185, 129, 0.35)',
             color: 'var(--emerald-bright)',
-            fontSize: '0.8rem',
-            marginBottom: 16,
+            fontSize: '0.78rem',
+            marginBottom: 14,
           }}
         >
           Invariant Check: {available} + {activeHolds} + {confirmed} = {sum} / {capacity} (
-          {reconciled ? 'EXACT MATCH' : 'MISMATCH'})
+          {reconciled ? 'Reconciled ✓' : 'Mismatch'})
         </div>
 
         {loading ? (
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>Loading transaction trail...</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>Loading transaction timeline...</div>
         ) : error ? (
           <div style={{ color: '#fca5a5', fontSize: '0.86rem' }}>{error}</div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 240, overflowY: 'auto' }}>
             {(ledger?.activity || []).map((act, idx) => (
               <div
                 key={`${act.type}-${act.ref_id}-${idx}`}
                 style={{
                   padding: '9px 12px',
                   borderRadius: 10,
-                  background: 'var(--bg-input)',
+                  background: 'rgba(9,13,22,0.72)',
+                  border: '1px solid var(--border)',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -126,7 +123,7 @@ export default function EventLedgerModal({ event, onClose }) {
                   <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                     {act.type}
                   </span>
-                  <span className="badge-pill badge-sky" style={{ fontSize: '0.66rem', padding: '2px 8px' }}>
+                  <span className="badge-pill badge-cyan" style={{ fontSize: '0.66rem', padding: '2px 8px' }}>
                     {act.status}
                   </span>
                 </div>

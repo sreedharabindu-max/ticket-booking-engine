@@ -1,220 +1,202 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, CreditCard, QrCode, RefreshCw, ShieldCheck, Tag, Wallet, X } from './Icons';
+import { CheckCircle2, RefreshCw, ShieldCheck, Tag, X } from './Icons';
 import CountdownTimer from './CountdownTimer';
-
-const PAYMENT_METHODS = [
-  { id: 'upi', label: 'UPI Instant / QR', icon: QrCode },
-  { id: 'card', label: 'Credit / Debit Card', icon: CreditCard },
-  { id: 'wallet', label: 'SeatLock Wallet', icon: Wallet },
-];
 
 export default function ActiveHoldModal({
   hold,
   onConfirm,
+  onSimulateRetry,
   onCancel,
   onExtend,
   onDismiss,
   busyAction,
   confirmError,
+  idempotencyProof,
 }) {
   const [secondsLeft, setSecondsLeft] = useState(120);
-  const [paymentMethod, setPaymentMethod] = useState('upi');
-  const [promoCode, setPromoCode] = useState('');
+  const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState('');
+  const [promoMsg, setPromoMsg] = useState('');
 
   if (!hold) return null;
 
   const isExpired = secondsLeft <= 0 || hold.status === 'EXPIRED';
-  const ringRadius = 38;
-  const ringCircumference = 2 * Math.PI * ringRadius;
+  const radius = 44;
+  const circumference = 2 * Math.PI * radius;
   const progress = Math.max(0, Math.min(1, secondsLeft / 120));
-  const strokeDashoffset = ringCircumference * (1 - progress);
+  const strokeDashoffset = circumference * (1 - progress);
 
   const unitPrice = Number(hold.ticket_price || 0);
   const seats = Number(hold.seats_count || 1);
   const subtotal = unitPrice * seats;
+  const bookingFee = subtotal > 0 ? 40 : 0;
 
-  const discountPct = useMemo(() => {
-    const code = appliedPromo.trim().toUpperCase();
-    if (code === 'SEAT10') return 10;
-    if (code === 'VIP20') return 20;
+  const discount = useMemo(() => {
+    const code = appliedPromo.toUpperCase();
+    if (code === 'SEATLOCK20') return Math.round(subtotal * 0.2);
+    if (code === 'FIRST100') return Math.min(subtotal, 100);
+    if (code === 'SEAT10') return Math.round(subtotal * 0.1);
     return 0;
-  }, [appliedPromo]);
+  }, [appliedPromo, subtotal]);
 
-  const discountAmount = Math.round((subtotal * discountPct) / 100);
-  const finalTotal = Math.max(0, subtotal - discountAmount);
+  const totalPayable = Math.max(0, subtotal + bookingFee - discount);
+  const idempotencyKey = hold.idempotency_key || 'generated-uuid';
 
-  function applyPromo(e) {
+  function handleApplyPromo(e) {
     e.preventDefault();
-    const cleaned = promoCode.trim().toUpperCase();
-    if (cleaned === 'SEAT10' || cleaned === 'VIP20') {
+    const cleaned = promoInput.trim().toUpperCase();
+    if (cleaned === 'SEATLOCK20' || cleaned === 'FIRST100' || cleaned === 'SEAT10') {
       setAppliedPromo(cleaned);
+      setPromoMsg(`${cleaned} applied!`);
     } else {
       setAppliedPromo('');
+      setPromoMsg('Try SEATLOCK20 (20% off) or FIRST100 (₹100 off)');
     }
   }
 
   return (
     <div className="modal-backdrop">
-      <div className="modal-card" style={{ maxWidth: 520 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <span className="badge-pill badge-amber">
-            <ShieldCheck size={13} /> ATOMIC 120S CHECKOUT LOCK
+      <div
+        className="modal-card"
+        style={{
+          maxWidth: 460,
+          background: 'linear-gradient(160deg, rgba(16, 26, 44, 0.96), rgba(9, 13, 22, 0.98))',
+          borderColor: 'rgba(16, 185, 129, 0.45)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <span
+            className="display-font"
+            style={{ color: 'var(--emerald-bright)', fontWeight: 700, fontSize: '1.05rem', letterSpacing: '0.08em' }}
+          >
+            ACTIVE HOLD
           </span>
-          <button type="button" className="icon-btn" onClick={onDismiss} aria-label="Close modal">
+          <button type="button" className="icon-btn" onClick={onDismiss} aria-label="Dismiss modal">
             <X size={16} />
           </button>
         </div>
 
-        {/* Countdown Header */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 18,
-            padding: 16,
-            borderRadius: 16,
-            background: 'var(--bg-input)',
-            border: '1px solid var(--border)',
-            marginBottom: 16,
-          }}
-        >
-          <div style={{ position: 'relative', width: 92, height: 92, flexShrink: 0 }}>
-            <svg width="92" height="92" style={{ transform: 'rotate(-90deg)' }}>
+        {/* Live 120s MM:SS Countdown Ring (G2) */}
+        <div style={{ textAlign: 'center', marginBottom: 16 }}>
+          <div style={{ position: 'relative', width: 108, height: 108, margin: '0 auto 12px' }}>
+            <svg width="108" height="108" style={{ transform: 'rotate(-90deg)' }}>
+              <circle cx="54" cy="54" r={radius} fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="7" />
               <circle
-                cx="46"
-                cy="46"
-                r={ringRadius}
-                fill="none"
-                stroke="rgba(148,163,184,0.2)"
-                strokeWidth="7"
-              />
-              <circle
-                cx="46"
-                cy="46"
-                r={ringRadius}
+                cx="54"
+                cy="54"
+                r={radius}
                 fill="none"
                 stroke={secondsLeft < 25 ? '#ef4444' : '#10b981'}
                 strokeWidth="7"
                 strokeLinecap="round"
-                strokeDasharray={ringCircumference}
+                strokeDasharray={circumference}
                 strokeDashoffset={strokeDashoffset}
                 style={{ transition: 'stroke-dashoffset 0.5s ease' }}
               />
             </svg>
             <div
+              className="mono"
               style={{
                 position: 'absolute',
                 inset: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                fontSize: '1.35rem',
                 fontWeight: 800,
-                fontSize: '0.96rem',
               }}
             >
               <CountdownTimer expiresAt={hold.expires_at} onTick={setSecondsLeft} />
             </div>
           </div>
 
-          <div style={{ flex: 1 }}>
-            <h3 className="serif-display" style={{ margin: '0 0 4px', fontSize: '1.25rem' }}>
-              {hold.event_name || `Event #${hold.event_id}`}
-            </h3>
-            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 4 }}>
-              Holding <strong style={{ color: 'var(--text)' }}>{seats} seat{seats > 1 ? 's' : ''}</strong> • Ref{' '}
-              <span className="mono">#{hold.id}</span>
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--emerald-bright)' }}>
-              {isExpired ? 'Hold window elapsed' : 'Protected by G1 Row-Level Lock & G3 Idempotency'}
-            </div>
+          {!isExpired && onExtend && (
+            <button
+              type="button"
+              className="chip-pill active"
+              disabled={busyAction !== null}
+              onClick={() => onExtend(hold)}
+              style={{ borderColor: 'rgba(6, 182, 212, 0.5)', color: 'var(--cyan-bright)' }}
+            >
+              <RefreshCw size={12} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+              {busyAction === 'extend' ? 'Extending...' : '+ 60s Extend Hold'}
+            </button>
+          )}
+        </div>
+
+        {/* Selected Seats & Event Details */}
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: 12,
+            background: 'rgba(9, 13, 22, 0.72)',
+            border: '1px solid var(--border)',
+            marginBottom: 12,
+            fontSize: '0.84rem',
+          }}
+        >
+          <div style={{ fontWeight: 700 }}>{hold.event_name || `Event #${hold.event_id}`}</div>
+          <div style={{ color: 'var(--cyan-bright)', marginTop: 2 }}>
+            Selected Seats:{' '}
+            {Array.isArray(hold.seat_labels) && hold.seat_labels.length > 0
+              ? hold.seat_labels.join(', ')
+              : `${seats} Reserved Seat${seats > 1 ? 's' : ''}`}
           </div>
         </div>
 
-        {/* Payment Method Selector */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-soft)', marginBottom: 8 }}>
-            Payment Method
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-            {PAYMENT_METHODS.map((pm) => {
-              const Icon = pm.icon;
-              const active = paymentMethod === pm.id;
-              return (
-                <button
-                  key={pm.id}
-                  type="button"
-                  onClick={() => setPaymentMethod(pm.id)}
-                  style={{
-                    padding: '10px 8px',
-                    borderRadius: 12,
-                    border: active ? '1px solid var(--emerald)' : '1px solid var(--border)',
-                    background: active ? 'var(--emerald-soft)' : 'var(--bg-input)',
-                    color: active ? 'var(--emerald-bright)' : 'var(--text-soft)',
-                    fontSize: '0.76rem',
-                    fontWeight: 700,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 6,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Icon size={16} />
-                  <span>{pm.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Promo Code & Price Breakdown */}
-        <form onSubmit={applyPromo} style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        {/* Promo Input */}
+        <form onSubmit={handleApplyPromo} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
           <div style={{ position: 'relative', flex: 1 }}>
             <Tag
               size={14}
-              style={{
-                position: 'absolute',
-                left: 12,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-muted)',
-              }}
+              style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
             />
             <input
               className="sl-input"
               style={{ paddingLeft: 34, paddingTop: 8, paddingBottom: 8, fontSize: '0.82rem' }}
               type="text"
-              placeholder="Promo code (try SEAT10 or VIP20)"
-              value={promoCode}
-              onChange={(e) => setPromoCode(e.target.value)}
+              placeholder="Promo code (SEATLOCK20 or FIRST100)"
+              value={promoInput}
+              onChange={(e) => setPromoInput(e.target.value)}
             />
           </div>
-          <button type="submit" className="btn btn-dark btn-sm">
+          <button type="submit" className="btn btn-glass btn-sm">
             Apply
           </button>
         </form>
+        {promoMsg && (
+          <div style={{ fontSize: '0.76rem', color: appliedPromo ? 'var(--emerald-bright)' : 'var(--amber)', marginBottom: 10 }}>
+            {promoMsg}
+          </div>
+        )}
 
+        {/* Itemized Checkout Summary */}
         <div
           style={{
             padding: 14,
             borderRadius: 14,
-            background: 'var(--bg-input)',
+            background: 'rgba(9, 13, 22, 0.75)',
             border: '1px solid var(--border)',
-            marginBottom: 16,
+            marginBottom: 12,
             fontSize: '0.84rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: 'var(--text-muted)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: 'var(--text-soft)' }}>
             <span>
-              Tickets ({seats} × {unitPrice > 0 ? `₹${unitPrice.toLocaleString('en-IN')}` : 'Free'})
+              {seats}x Ticket{seats > 1 ? 's' : ''} ({unitPrice > 0 ? `₹${unitPrice}` : 'Free'})
             </span>
             <span className="mono">{subtotal > 0 ? `₹${subtotal.toLocaleString('en-IN')}` : 'Free'}</span>
           </div>
-          {discountPct > 0 && (
+          {bookingFee > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: 'var(--text-muted)' }}>
+              <span>Booking & Platform Fee</span>
+              <span className="mono">₹{bookingFee}</span>
+            </div>
+          )}
+          {discount > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, color: 'var(--emerald-bright)' }}>
-              <span>Promo ({appliedPromo} • {discountPct}% off)</span>
-              <span className="mono">-₹{discountAmount.toLocaleString('en-IN')}</span>
+              <span>Promo Code ({appliedPromo} applied)</span>
+              <span className="mono">-₹{discount.toLocaleString('en-IN')}</span>
             </div>
           )}
           <div
@@ -224,66 +206,102 @@ export default function ActiveHoldModal({
               paddingTop: 8,
               borderTop: '1px solid var(--border)',
               fontWeight: 800,
-              fontSize: '0.96rem',
+              fontSize: '1rem',
             }}
           >
-            <span>Total Payable</span>
-            <span className="mono" style={{ color: 'var(--amber)' }}>
-              {finalTotal > 0 ? `₹${finalTotal.toLocaleString('en-IN')}` : 'Free'}
+            <span>Total</span>
+            <span className="mono" style={{ color: 'var(--emerald-bright)' }}>
+              {totalPayable > 0 ? `₹${totalPayable.toLocaleString('en-IN')}` : 'Free'}
             </span>
           </div>
         </div>
 
+        {/* Active Idempotency Key Readout (G3) */}
+        <div
+          className="mono"
+          style={{
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(6, 182, 212, 0.08)',
+            border: '1px solid rgba(6, 182, 212, 0.25)',
+            fontSize: '0.7rem',
+            color: 'var(--text-muted)',
+            marginBottom: 12,
+            wordBreak: 'break-all',
+          }}
+        >
+          idempotency_key: <span style={{ color: 'var(--cyan-bright)' }}>{idempotencyKey}</span>
+        </div>
+
+        {/* G3 Retry Verification Proof Banner */}
+        {idempotencyProof && (
+          <div
+            style={{
+              marginBottom: 12,
+              padding: '10px 12px',
+              borderRadius: 12,
+              background: 'var(--emerald-soft)',
+              border: '1px solid rgba(16, 185, 129, 0.45)',
+              fontSize: '0.78rem',
+              color: 'var(--emerald-bright)',
+            }}
+          >
+            <div style={{ fontWeight: 700, marginBottom: 2 }}>
+              <ShieldCheck size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+              G3 Passed: Double Retry Returned Identical Booking!
+            </div>
+            <div className="mono" style={{ fontSize: '0.7rem' }}>
+              Booking ID: {idempotencyProof.bookingId} (Attempt 1 === Attempt 2)
+            </div>
+          </div>
+        )}
+
         {confirmError && (
           <div
             style={{
-              marginBottom: 14,
-              padding: '10px 14px',
-              borderRadius: 12,
+              marginBottom: 12,
+              padding: '9px 12px',
+              borderRadius: 10,
               background: 'var(--danger-soft)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
               color: '#fca5a5',
-              fontSize: '0.84rem',
+              fontSize: '0.82rem',
             }}
           >
             {confirmError}
           </div>
         )}
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-end' }}>
+        {/* Primary Confirm + Simulate Network Retry + Release */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button
             type="button"
-            className="btn btn-danger btn-sm"
+            className="btn btn-aurora"
+            disabled={isExpired || busyAction !== null}
+            onClick={() => onConfirm(hold, idempotencyKey)}
+          >
+            <CheckCircle2 size={16} />
+            {busyAction === 'confirm' ? 'Confirming Atomic Booking...' : 'Confirm Booking'}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-glass"
+            disabled={isExpired || busyAction !== null}
+            onClick={() => onSimulateRetry(hold, idempotencyKey)}
+          >
+            {busyAction === 'retry'
+              ? 'Sending Simultaneous Retry...'
+              : 'Simulate Network Retry (Same Key)'}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-danger-glass btn-sm"
             disabled={busyAction !== null}
             onClick={() => onCancel(hold)}
           >
             {busyAction === 'cancel' ? 'Releasing...' : 'Release Hold'}
-          </button>
-
-          {!isExpired && onExtend && (
-            <button
-              type="button"
-              className="btn btn-dark btn-sm"
-              disabled={busyAction !== null}
-              onClick={() => onExtend(hold)}
-            >
-              <RefreshCw size={14} />
-              {busyAction === 'extend' ? 'Extending...' : '+1m Extend'}
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="btn btn-emerald"
-            disabled={isExpired || busyAction !== null}
-            onClick={() => onConfirm(hold, paymentMethod)}
-          >
-            <CheckCircle2 size={16} />
-            {busyAction === 'confirm'
-              ? 'Issuing Pass...'
-              : finalTotal > 0
-              ? `Pay ₹${finalTotal.toLocaleString('en-IN')} & Confirm`
-              : 'Confirm Free Pass'}
           </button>
         </div>
       </div>

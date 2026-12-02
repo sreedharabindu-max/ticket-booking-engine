@@ -1,35 +1,71 @@
-import React, { useState } from 'react';
-import { BellPlus, CalendarPlus, FileSearch, Lock, MapPin, Minus, Plus, X } from './Icons';
-import AuditoriumHall from './AuditoriumHall';
+import React, { useMemo, useState } from 'react';
+import { CalendarPlus, FileSearch, Lock, MapPin, Minus, Plus, Ticket, X } from './Icons';
+
+const ROW_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const SEATS_PER_ROW = 16;
 
 export default function EventDetailsModal({
   event,
   isWaitlisted,
   onClose,
-  onHold,
+  onHoldSeats,
   onToggleWaitlist,
   onOpenLedger,
   holdingBusy,
 }) {
-  const [seatsCount, setSeatsCount] = useState(1);
+  const [selectedCodes, setSelectedCodes] = useState([]);
+  const [manualCount, setManualCount] = useState(1);
 
   if (!event) return null;
 
+  const capacity = Number(event.total_capacity || 128);
   const available = Number(event.available_seats || 0);
-  const price = Number(event.ticket_price || 0);
-  const totalEst = price * seatsCount;
+  const held = Number(event.active_holds || 0);
+  const booked = Number(event.confirmed_bookings || 0);
+  const unitPrice = Number(event.ticket_price || 0);
+
+  // Proportional 128-seat curved theater layout (Rows A-H x 16 seats) reflecting real live DB ratios
+  const gridRows = useMemo(() => {
+    const totalVisual = ROW_LABELS.length * SEATS_PER_ROW;
+    const bookedSlots = capacity > 0 ? Math.round((booked / capacity) * totalVisual) : 0;
+    const heldSlots = capacity > 0 ? Math.round((held / capacity) * totalVisual) : 0;
+
+    let idx = 0;
+    return ROW_LABELS.map((row) => {
+      const seats = [];
+      for (let num = 1; num <= SEATS_PER_ROW; num++) {
+        idx += 1;
+        const code = `${row}${num}`;
+        let status = 'open';
+        if (idx <= bookedSlots) status = 'booked';
+        else if (idx <= bookedSlots + heldSlots) status = 'held';
+        seats.push({ code, row, num, status });
+      }
+      return { row, seats };
+    });
+  }, [capacity, booked, held]);
+
+  const effectiveCount = selectedCodes.length > 0 ? selectedCodes.length : manualCount;
+  const maxSelectable = Math.max(1, Math.min(10, available));
+
+  function toggleSeat(seat) {
+    if (seat.status !== 'open') return;
+    setSelectedCodes((prev) => {
+      if (prev.includes(seat.code)) return prev.filter((c) => c !== seat.code);
+      if (prev.length >= maxSelectable) return prev;
+      return [...prev, seat.code];
+    });
+  }
 
   function downloadIcs() {
-    const dt = (event.event_date || '2026-12-20').replace(/-/g, '') + 'T190000Z';
+    const dt = (event.event_date || '2026-12-20').replace(/[^0-9]/g, '').slice(0, 8) || '20261220';
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//SeatLock//Ticketing//EN',
       'BEGIN:VEVENT',
       `SUMMARY:${event.name}`,
       `LOCATION:${event.venue || 'Main Auditorium'}`,
-      `DTSTART:${dt}`,
-      `DESCRIPTION:${event.description || 'Reserved via SeatLock'}`,
+      `DTSTART:${dt}T190000Z`,
       'END:VEVENT',
       'END:VCALENDAR',
     ].join('\r\n');
@@ -37,33 +73,32 @@ export default function EventDetailsModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(event.name || 'event').replace(/[^a-z0-9]/gi, '_')}.ics`;
+    a.download = `${(event.name || 'seatlock').replace(/[^a-z0-9]/gi, '_')}.ics`;
     a.click();
     URL.revokeObjectURL(url);
   }
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" style={{ maxWidth: 740 }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        {/* Header */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}>
           <div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-              <span className="badge-pill badge-sky">{event.category || 'General'}</span>
+              <span className="badge-pill badge-cyan">{event.category || 'General'}</span>
               <span className="badge-pill badge-amber">
-                {price > 0 ? `₹${price.toLocaleString('en-IN')} / seat` : 'Free Entry'}
+                {unitPrice > 0 ? `₹${unitPrice.toLocaleString('en-IN')} / seat` : 'Free'}
               </span>
-              <span className={`badge-pill ${available > 0 ? 'badge-published' : 'badge-danger'}`}>
-                {available > 0 ? `${available} seats open` : 'Sold Out'}
+              <span className={`badge-pill ${available > 0 ? 'badge-emerald' : 'badge-danger'}`}>
+                {available} / {capacity} Available
               </span>
             </div>
-            <h2 className="serif-display" style={{ margin: '0 0 6px', fontSize: '1.65rem' }}>
+            <h2 className="display-font" style={{ margin: '0 0 4px', fontSize: '1.55rem' }}>
               {event.name}
             </h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--emerald-bright)', fontSize: '0.86rem' }}>
-              <MapPin size={15} />
-              <span>
-                {event.venue || 'Main Auditorium'} • {event.event_date || 'Upcoming'}
-              </span>
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <MapPin size={14} color="var(--emerald-bright)" />
+              {event.venue || 'Main Auditorium'} • {event.event_date || 'Upcoming Live'}
             </div>
           </div>
 
@@ -72,91 +107,173 @@ export default function EventDetailsModal({
           </button>
         </div>
 
-        {event.description && (
-          <p style={{ margin: '0 0 16px', fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.55 }}>
-            {event.description}
-          </p>
-        )}
-
-        {/* Interactive Auditorium Seat Preview inside modal */}
-        <AuditoriumHall
-          event={event}
-          compact
-          holdingBusy={holdingBusy}
-          onHoldSeats={(ev, count) => onHold(ev, count)}
-        />
-
-        {/* Quick Seat Quantity Stepper & Actions */}
-        <div
-          style={{
-            marginTop: 16,
-            padding: 16,
-            borderRadius: 16,
-            background: 'var(--bg-input)',
-            border: '1px solid var(--border)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-soft)' }}>Quantity:</span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <button
-                type="button"
-                className="icon-btn"
-                style={{ width: 32, height: 32 }}
-                onClick={() => setSeatsCount((n) => Math.max(1, n - 1))}
-              >
-                <Minus size={14} />
-              </button>
-              <span className="mono" style={{ minWidth: 24, textAlign: 'center', fontWeight: 800 }}>
-                {seatsCount}
-              </span>
-              <button
-                type="button"
-                className="icon-btn"
-                style={{ width: 32, height: 32 }}
-                onClick={() => setSeatsCount((n) => Math.min(Math.max(1, available), Math.min(10, n + 1)))}
-              >
-                <Plus size={14} />
-              </button>
+        {/* Interactive Theater Seat Grid + Selection Summary */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1.55fr 0.95fr', gap: 18, alignItems: 'start' }}>
+          <div className="seat-grid-card" style={{ overflowX: 'auto' }}>
+            <div className="screen-arc" />
+            <div
+              className="mono"
+              style={{ textAlign: 'center', fontSize: '0.68rem', color: 'var(--cyan-bright)', marginBottom: 14, letterSpacing: '0.16em' }}
+            >
+              STAGE THIS WAY
             </div>
-            <span className="mono" style={{ fontSize: '0.85rem', color: 'var(--amber)', fontWeight: 700 }}>
-              {price > 0 ? `Est. ₹${totalEst.toLocaleString('en-IN')}` : 'Free Pass'}
-            </span>
+
+            {gridRows.map(({ row, seats }) => (
+              <div key={row} className="theater-row">
+                <span className="theater-row-tag">{row}</span>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {seats.map((seat) => {
+                    const isSelected = selectedCodes.includes(seat.code);
+                    const cls = isSelected ? 'selected' : seat.status;
+                    return (
+                      <button
+                        key={seat.code}
+                        type="button"
+                        disabled={seat.status !== 'open'}
+                        title={`Seat ${seat.code} (${seat.status})`}
+                        className={`seat-node ${cls}`}
+                        onClick={() => toggleSeat(seat)}
+                      >
+                        {seat.num}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="theater-row-tag">{row}</span>
+              </div>
+            ))}
+
+            {/* Legend */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                flexWrap: 'wrap',
+                gap: 16,
+                marginTop: 14,
+                paddingTop: 12,
+                borderTop: '1px solid var(--border)',
+                fontSize: '0.76rem',
+                color: 'var(--text-soft)',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span className="seat-node open" style={{ width: 13, height: 13 }} /> Open
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span className="seat-node held" style={{ width: 13, height: 13 }} /> Held
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span className="seat-node booked" style={{ width: 13, height: 13 }} /> Booked
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span className="seat-node selected" style={{ width: 13, height: 13 }} /> Selected
+              </span>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" className="btn btn-dark btn-sm" onClick={downloadIcs}>
-              <CalendarPlus size={14} /> .ics
-            </button>
-            <button type="button" className="btn btn-dark btn-sm" onClick={() => onOpenLedger(event)}>
-              <FileSearch size={14} /> G5 Ledger
-            </button>
+          {/* Right Action & Quantity Panel */}
+          <div className="glass-panel" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--cyan-bright)', letterSpacing: '0.08em' }}>
+              RESERVATION SELECTION
+            </div>
+
+            <div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 4 }}>Selected Seats</div>
+              <div className="mono" style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text)' }}>
+                {selectedCodes.length > 0
+                  ? selectedCodes.join(', ')
+                  : `Auto-Assign Best ${manualCount} Open Seat${manualCount > 1 ? 's' : ''}`}
+              </div>
+            </div>
+
+            {/* - / + Quantity Stepper */}
+            <div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 6 }}>
+                Seat Quantity Stepper (- / +)
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  disabled={effectiveCount <= 1}
+                  onClick={() => {
+                    if (selectedCodes.length > 0) setSelectedCodes((p) => p.slice(0, -1));
+                    else setManualCount((n) => Math.max(1, n - 1));
+                  }}
+                >
+                  <Minus size={14} />
+                </button>
+                <span className="mono" style={{ fontSize: '1.1rem', fontWeight: 800, minWidth: 28, textAlign: 'center' }}>
+                  {effectiveCount}
+                </span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  disabled={effectiveCount >= maxSelectable}
+                  onClick={() => {
+                    if (selectedCodes.length > 0) setSelectedCodes([]);
+                    setManualCount((n) => Math.min(maxSelectable, n + 1));
+                  }}
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            </div>
+
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 12,
+                background: 'rgba(9,13,22,0.78)',
+                border: '1px solid var(--border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Estimated Total</span>
+              <span className="mono" style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--emerald-bright)' }}>
+                {unitPrice > 0 ? `₹${(unitPrice * effectiveCount).toLocaleString('en-IN')}` : 'Free'}
+              </span>
+            </div>
 
             {available > 0 ? (
               <button
                 type="button"
-                className="btn btn-emerald btn-sm"
+                className="btn btn-aurora"
                 disabled={holdingBusy}
-                onClick={() => onHold(event, seatsCount)}
+                onClick={() => onHoldSeats(event, effectiveCount, selectedCodes)}
               >
-                <Lock size={14} />
-                {holdingBusy ? 'Locking...' : `Hold ${seatsCount} Seat${seatsCount > 1 ? 's' : ''} (120s)`}
+                <Lock size={15} />
+                {holdingBusy
+                  ? 'Acquiring G1 Row Lock...'
+                  : `Lock ${effectiveCount} Seat${effectiveCount > 1 ? 's' : ''} (120s)`}
               </button>
             ) : (
               <button
                 type="button"
-                className={`btn btn-sm ${isWaitlisted ? 'btn-danger' : 'btn-amber'}`}
+                className={`btn ${isWaitlisted ? 'btn-danger-glass' : 'btn-cyan-solid'}`}
                 onClick={() => onToggleWaitlist(event)}
               >
-                <BellPlus size={14} />
-                {isWaitlisted ? 'Leave Waitlist' : 'Join FIFO Waitlist'}
+                <Ticket size={15} />
+                {isWaitlisted ? 'Leave Priority Waitlist' : 'Join Priority Waitlist'}
               </button>
             )}
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-glass btn-sm" style={{ flex: 1 }} onClick={downloadIcs}>
+                <CalendarPlus size={13} /> Add .ics
+              </button>
+              <button
+                type="button"
+                className="btn btn-glass btn-sm"
+                style={{ flex: 1 }}
+                onClick={() => onOpenLedger(event)}
+              >
+                <FileSearch size={13} /> G5 Ledger
+              </button>
+            </div>
           </div>
         </div>
       </div>
