@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export function getRemainingMs(expiresAt) {
-  return Math.max(0, new Date(expiresAt).getTime() - Date.now());
+  if (!expiresAt) return 0;
+  const ts = new Date(expiresAt).getTime();
+  return Number.isFinite(ts) ? Math.max(0, ts - Date.now()) : 0;
 }
 
 export function formatMmSs(ms) {

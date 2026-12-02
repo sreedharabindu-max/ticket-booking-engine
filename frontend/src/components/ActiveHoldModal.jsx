@@ -26,19 +26,12 @@ export default function ActiveHoldModal({
   const [appliedPromo, setAppliedPromo] = useState('');
   const [promoMsg, setPromoMsg] = useState('');
 
-  if (!hold) return null;
-
-  const isExpired = secondsLeft <= 0 || hold.status === 'EXPIRED';
-  const radius = 44;
-  const circumference = 2 * Math.PI * radius;
-  const progress = Math.max(0, Math.min(1, secondsLeft / 120));
-  const strokeDashoffset = circumference * (1 - progress);
-
-  const unitPrice = Number(hold.ticket_price || 0);
-  const seats = Number(hold.seats_count || 1);
+  const unitPrice = Math.max(0, Number(hold?.ticket_price ?? 0));
+  const seats = Math.max(1, Number(hold?.seats_count ?? 1));
   const subtotal = unitPrice * seats;
   const bookingFee = subtotal > 0 ? 40 : 0;
 
+  // Run useMemo unconditionally BEFORE early return
   const discount = useMemo(() => {
     const code = appliedPromo.toUpperCase();
     if (code === 'SEATLOCK20') return Math.round(subtotal * 0.2);
@@ -47,8 +40,15 @@ export default function ActiveHoldModal({
     return 0;
   }, [appliedPromo, subtotal]);
 
+  if (!hold) return null;
+
+  const isExpired = secondsLeft <= 0 || hold?.status === 'EXPIRED';
+  const radius = 44;
+  const circumference = 2 * Math.PI * radius;
+  const progress = Math.max(0, Math.min(1, secondsLeft / 120));
+  const strokeDashoffset = circumference * (1 - progress);
   const totalPayable = Math.max(0, subtotal + bookingFee - discount);
-  const idempotencyKey = hold.idempotency_key || 'generated-uuid';
+  const idempotencyKey = hold?.idempotency_key || 'generated-uuid';
 
   function handleApplyPromo(e) {
     e.preventDefault();
@@ -121,7 +121,7 @@ export default function ActiveHoldModal({
               }}
             >
               <CountdownTimer
-                expiresAt={hold.expires_at}
+                expiresAt={hold?.expires_at}
                 onTick={setSecondsLeft}
                 onExpire={onExpire}
               />
@@ -157,10 +157,10 @@ export default function ActiveHoldModal({
             fontSize: '0.84rem',
           }}
         >
-          <div style={{ fontWeight: 700 }}>{hold.event_name || `Event #${hold.event_id}`}</div>
+          <div style={{ fontWeight: 700 }}>{hold?.event_name || `Event #${hold?.event_id ?? ''}`}</div>
           <div style={{ color: 'var(--cyan-bright)', marginTop: 2 }}>
             {seats} Seat{seats > 1 ? 's' : ''} Locked
-            {Array.isArray(hold.seat_labels) && hold.seat_labels.length > 0
+            {Array.isArray(hold?.seat_labels) && hold.seat_labels.length > 0
               ? ` (${hold.seat_labels.join(', ')})`
               : ''}
           </div>
@@ -292,7 +292,6 @@ export default function ActiveHoldModal({
           idempotency_key: <span style={{ color: 'var(--cyan-bright)' }}>{idempotencyKey}</span>
         </div>
 
-        {/* G3 Retry Verification Proof Banner */}
         {idempotencyProof && (
           <div
             style={{
@@ -332,13 +331,12 @@ export default function ActiveHoldModal({
           </div>
         )}
 
-        {/* Primary Pay & Confirm + Simulate Network Retry + Release */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button
             type="button"
             className="btn btn-aurora"
             disabled={isExpired || busyAction !== null}
-            onClick={() => onConfirm(hold, idempotencyKey)}
+            onClick={() => onConfirm && onConfirm(hold, idempotencyKey)}
           >
             <CheckCircle2 size={16} />
             {busyAction === 'confirm'
@@ -354,7 +352,7 @@ export default function ActiveHoldModal({
             type="button"
             className="btn btn-glass"
             disabled={isExpired || busyAction !== null}
-            onClick={() => onSimulateRetry(hold, idempotencyKey)}
+            onClick={() => onSimulateRetry && onSimulateRetry(hold, idempotencyKey)}
           >
             {busyAction === 'retry'
               ? 'Sending Simultaneous Retry...'
@@ -365,7 +363,7 @@ export default function ActiveHoldModal({
             type="button"
             className="btn btn-danger-glass btn-sm"
             disabled={busyAction !== null}
-            onClick={() => onCancel(hold)}
+            onClick={() => onCancel && onCancel(hold)}
           >
             {busyAction === 'cancel' ? 'Releasing...' : 'Release Hold'}
           </button>

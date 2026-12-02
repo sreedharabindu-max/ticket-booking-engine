@@ -12,6 +12,7 @@ import OrganizerPortal from './components/OrganizerPortal';
 import EventLedgerModal from './components/EventLedgerModal';
 import ConcurrencyTesterDrawer from './components/ConcurrencyTesterDrawer';
 import CountdownTimer from './components/CountdownTimer';
+import ModalErrorBoundary from './components/ModalErrorBoundary';
 
 const TOKEN_KEY = 'seatlock_token';
 const USER_KEY = 'seatlock_user';
@@ -567,59 +568,81 @@ export default function App() {
       )}
 
       {/* Modals & Concurrency Drawer */}
-      <EventDetailsModal
-        event={liveSelectedEvent}
-        isWaitlisted={liveSelectedEvent ? waitlistIds.includes(liveSelectedEvent.id) : false}
-        isAuthenticated={Boolean(token)}
-        holdError={holdError}
-        holdingBusy={holdingBusy}
-        onClose={() => {
-          setHoldError('');
-          setSelectedEvent(null);
-        }}
-        onHoldSeats={handleHoldSeats}
-        onToggleWaitlist={handleToggleWaitlist}
-        onOpenLedger={(ev) => {
-          setHoldError('');
-          setSelectedEvent(null);
-          setLedgerEvent(ev);
-        }}
-        onRequireAuth={() => {
-          setHoldError('');
-          setSelectedEvent(null);
-          setAuthTab('login');
-          setView('auth');
-        }}
-      />
+      {liveSelectedEvent && (
+        <ModalErrorBoundary
+          onClose={() => {
+            setHoldError('');
+            setSelectedEvent(null);
+          }}
+        >
+          <EventDetailsModal
+            event={liveSelectedEvent}
+            isWaitlisted={waitlistIds.includes(liveSelectedEvent.id)}
+            isAuthenticated={Boolean(token)}
+            holdError={holdError}
+            holdingBusy={holdingBusy}
+            onClose={() => {
+              setHoldError('');
+              setSelectedEvent(null);
+            }}
+            onHoldSeats={handleHoldSeats}
+            onToggleWaitlist={handleToggleWaitlist}
+            onOpenLedger={(ev) => {
+              setHoldError('');
+              setSelectedEvent(null);
+              setLedgerEvent(ev);
+            }}
+            onRequireAuth={() => {
+              setHoldError('');
+              setSelectedEvent(null);
+              setAuthTab('login');
+              setView('auth');
+            }}
+          />
+        </ModalErrorBoundary>
+      )}
 
-      <ActiveHoldModal
-        hold={activeHoldModal}
-        busyAction={busyAction}
-        confirmError={confirmError}
-        idempotencyProof={idempotencyProof}
-        onConfirm={handleConfirmHold}
-        onSimulateRetry={handleSimulateRetry}
-        onCancel={handleCancelHold}
-        onExtend={handleExtendHold}
-        onExpire={refreshAll}
-        onDismiss={() => setActiveHoldModal(null)}
-      />
+      {activeHoldModal && (
+        <ModalErrorBoundary onClose={() => setActiveHoldModal(null)}>
+          <ActiveHoldModal
+            hold={activeHoldModal}
+            busyAction={busyAction}
+            confirmError={confirmError}
+            idempotencyProof={idempotencyProof}
+            onConfirm={handleConfirmHold}
+            onSimulateRetry={handleSimulateRetry}
+            onCancel={handleCancelHold}
+            onExtend={handleExtendHold}
+            onExpire={refreshAll}
+            onDismiss={() => setActiveHoldModal(null)}
+          />
+        </ModalErrorBoundary>
+      )}
 
-      <TicketModal
-        booking={ticketModal}
-        user={user}
-        cancelling={busyId === ticketModal?.id}
-        onClose={() => setTicketModal(null)}
-        onOpenMyBookings={() => {
-          setTicketModal(null);
-          setView('bookings');
-        }}
-        onCancelBooking={async (id) => {
-          await handleCancelBooking(id);
-          setTicketModal(null);
-        }}
-      />
-      <EventLedgerModal event={ledgerEvent} onClose={() => setLedgerEvent(null)} />
+      {ticketModal && (
+        <ModalErrorBoundary onClose={() => setTicketModal(null)}>
+          <TicketModal
+            booking={ticketModal}
+            user={user}
+            cancelling={busyId === ticketModal?.id}
+            onClose={() => setTicketModal(null)}
+            onOpenMyBookings={() => {
+              setTicketModal(null);
+              setView('bookings');
+            }}
+            onCancelBooking={async (id) => {
+              await handleCancelBooking(id);
+              setTicketModal(null);
+            }}
+          />
+        </ModalErrorBoundary>
+      )}
+
+      {ledgerEvent && (
+        <ModalErrorBoundary onClose={() => setLedgerEvent(null)}>
+          <EventLedgerModal event={ledgerEvent} onClose={() => setLedgerEvent(null)} />
+        </ModalErrorBoundary>
+      )}
 
       <ConcurrencyTesterDrawer
         open={testerOpen}

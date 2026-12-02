@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, FileSearch, Lock, MapPin, Minus, Plus, Ticket, X } from './Icons';
 
 const ROW_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -6,28 +6,32 @@ const SEATS_PER_ROW = 16;
 
 export default function EventDetailsModal({
   event,
-  isWaitlisted,
-  isAuthenticated,
-  holdError,
+  isWaitlisted = false,
+  isAuthenticated = false,
+  holdError = '',
   onClose,
   onHoldSeats,
   onToggleWaitlist,
   onOpenLedger,
   onRequireAuth,
-  holdingBusy,
+  holdingBusy = false,
 }) {
   const [selectedCodes, setSelectedCodes] = useState([]);
   const [manualCount, setManualCount] = useState(1);
 
-  if (!event) return null;
+  const eventId = event?.id ?? null;
+  const capacity = Math.max(1, Number(event?.total_capacity ?? 128));
+  const available = Math.max(0, Number(event?.available_seats ?? 0));
+  const held = Math.max(0, Number(event?.active_holds ?? 0));
+  const booked = Math.max(0, Number(event?.confirmed_bookings ?? 0));
+  const unitPrice = Math.max(0, Number(event?.ticket_price ?? 0));
 
-  const capacity = Number(event.total_capacity || 128);
-  const available = Number(event.available_seats || 0);
-  const held = Number(event.active_holds || 0);
-  const booked = Number(event.confirmed_bookings || 0);
-  const unitPrice = Number(event.ticket_price || 0);
+  useEffect(() => {
+    setSelectedCodes([]);
+    setManualCount(1);
+  }, [eventId]);
 
-  // Proportional 128-seat curved theater layout (Rows A-H x 16 seats) reflecting real live DB ratios
+  // All hooks MUST run unconditionally before any early return
   const gridRows = useMemo(() => {
     const totalVisual = ROW_LABELS.length * SEATS_PER_ROW;
     const bookedSlots = capacity > 0 ? Math.round((booked / capacity) * totalVisual) : 0;
@@ -36,7 +40,7 @@ export default function EventDetailsModal({
     let idx = 0;
     return ROW_LABELS.map((row) => {
       const seats = [];
-      for (let num = 1; num <= SEATS_PER_ROW; num++) {
+      for (let num = 1; num <= SEATS_PER_ROW; num += 1) {
         idx += 1;
         const code = `${row}${num}`;
         let status = 'open';
@@ -48,8 +52,10 @@ export default function EventDetailsModal({
     });
   }, [capacity, booked, held]);
 
+  if (!event) return null;
+
   const effectiveCount = selectedCodes.length > 0 ? selectedCodes.length : manualCount;
-  const maxSelectable = Math.max(1, Math.min(10, available));
+  const maxSelectable = Math.max(1, Math.min(10, available || 1));
 
   function toggleSeat(seat) {
     if (seat.status !== 'open') return;
@@ -61,13 +67,14 @@ export default function EventDetailsModal({
   }
 
   function downloadIcs() {
-    const dt = (event.event_date || '2026-12-20').replace(/[^0-9]/g, '').slice(0, 8) || '20261220';
+    const safeName = event?.name || 'SeatLock Event';
+    const dt = String(event?.event_date || '2026-12-20').replace(/[^0-9]/g, '').slice(0, 8) || '20261220';
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'BEGIN:VEVENT',
-      `SUMMARY:${event.name}`,
-      `LOCATION:${event.venue || 'Main Auditorium'}`,
+      `SUMMARY:${safeName}`,
+      `LOCATION:${event?.venue || 'Main Auditorium'}`,
       `DTSTART:${dt}T190000Z`,
       'END:VEVENT',
       'END:VCALENDAR',
@@ -76,7 +83,7 @@ export default function EventDetailsModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(event.name || 'seatlock').replace(/[^a-z0-9]/gi, '_')}.ics`;
+    a.download = `${safeName.replace(/[^a-z0-9]/gi, '_')}.ics`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -88,7 +95,7 @@ export default function EventDetailsModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}>
           <div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-              <span className="badge-pill badge-cyan">{event.category || 'General'}</span>
+              <span className="badge-pill badge-cyan">{event?.category || 'General'}</span>
               <span className="badge-pill badge-amber">
                 {unitPrice > 0 ? `₹${unitPrice.toLocaleString('en-IN')} / seat` : 'Free'}
               </span>
@@ -97,11 +104,11 @@ export default function EventDetailsModal({
               </span>
             </div>
             <h2 className="display-font" style={{ margin: '0 0 4px', fontSize: '1.55rem' }}>
-              {event.name}
+              {event?.name || 'Untitled Event'}
             </h2>
             <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
               <MapPin size={14} color="var(--emerald-bright)" />
-              {event.venue || 'Main Auditorium'} • {event.event_date || 'Upcoming Live'}
+              {event?.venue || 'Main Auditorium'} • {event?.event_date || 'Upcoming Live'}
             </div>
           </div>
 
@@ -125,7 +132,7 @@ export default function EventDetailsModal({
               <div key={row} className="theater-row">
                 <span className="theater-row-tag">{row}</span>
                 <div style={{ display: 'flex', gap: 4 }}>
-                  {seats.map((seat) => {
+                  {(seats ?? []).map((seat) => {
                     const isSelected = selectedCodes.includes(seat.code);
                     const cls = isSelected ? 'selected' : seat.status;
                     return (
@@ -146,7 +153,6 @@ export default function EventDetailsModal({
               </div>
             ))}
 
-            {/* Legend */}
             <div
               style={{
                 display: 'flex',
@@ -190,7 +196,6 @@ export default function EventDetailsModal({
               </div>
             </div>
 
-            {/* - / + Quantity Stepper */}
             <div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 6 }}>
                 Seat Quantity Stepper (- / +)
@@ -235,7 +240,7 @@ export default function EventDetailsModal({
                 alignItems: 'center',
               }}
             >
-              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Estimated Total</span>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Estimated Fare</span>
               <span className="mono" style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--emerald-bright)' }}>
                 {unitPrice > 0 ? `₹${(unitPrice * effectiveCount).toLocaleString('en-IN')}` : 'Free'}
               </span>
@@ -258,11 +263,7 @@ export default function EventDetailsModal({
               >
                 <span>{holdError}</span>
                 {!isAuthenticated && onRequireAuth && (
-                  <button
-                    type="button"
-                    className="btn btn-aurora btn-sm"
-                    onClick={onRequireAuth}
-                  >
+                  <button type="button" className="btn btn-aurora btn-sm" onClick={onRequireAuth}>
                     Sign In / Continue with Google
                   </button>
                 )}
@@ -274,7 +275,7 @@ export default function EventDetailsModal({
                 type="button"
                 className="btn btn-aurora"
                 disabled={holdingBusy}
-                onClick={() => onHoldSeats(event, effectiveCount, selectedCodes)}
+                onClick={() => onHoldSeats && onHoldSeats(event, effectiveCount, selectedCodes)}
               >
                 <Lock size={15} />
                 {holdingBusy
@@ -285,7 +286,7 @@ export default function EventDetailsModal({
               <button
                 type="button"
                 className={`btn ${isWaitlisted ? 'btn-danger-glass' : 'btn-cyan-solid'}`}
-                onClick={() => onToggleWaitlist(event)}
+                onClick={() => onToggleWaitlist && onToggleWaitlist(event)}
               >
                 <Ticket size={15} />
                 {isWaitlisted ? 'Leave Priority Waitlist' : 'Join Priority Waitlist'}
@@ -300,7 +301,7 @@ export default function EventDetailsModal({
                 type="button"
                 className="btn btn-glass btn-sm"
                 style={{ flex: 1 }}
-                onClick={() => onOpenLedger(event)}
+                onClick={() => onOpenLedger && onOpenLedger(event)}
               >
                 <FileSearch size={13} /> G5 Ledger
               </button>
