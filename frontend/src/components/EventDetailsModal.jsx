@@ -89,16 +89,13 @@ export default function EventDetailsModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-            <EventCoverImg
-              event={event}
-              className="modal-cover-thumb"
-              style={{ width: 92, height: 66 }}
-            />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+        {/* Wide Photorealistic Header Banner */}
+        <div className="modal-wide-banner">
+          <EventCoverImg event={event} className="ev-banner-img" />
+          <div className="ev-banner-fade" />
+          <div className="ev-banner-content" style={{ padding: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <span className="badge-pill badge-cyan">{event?.category || 'General'}</span>
                 <span className="badge-pill badge-amber">
                   {unitPrice > 0 ? `₹${unitPrice.toLocaleString('en-IN')} / seat` : 'Free'}
@@ -107,19 +104,22 @@ export default function EventDetailsModal({
                   {available} / {capacity} Available
                 </span>
               </div>
-              <h2 className="display-font" style={{ margin: '0 0 4px', fontSize: '1.45rem' }}>
+
+              <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
+                <X size={16} />
+              </button>
+            </div>
+
+            <div>
+              <h2 className="display-font" style={{ margin: '0 0 4px', fontSize: '1.5rem', color: '#f8fafc' }}>
                 {event?.name || 'Untitled Event'}
               </h2>
-              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <MapPin size={14} color="var(--emerald-bright)" />
+              <div style={{ fontSize: '0.84rem', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <MapPin size={14} color="#34d399" />
                 {event?.venue || 'Main Auditorium'} • {formatLocalDateTime(event?.event_date)}
               </div>
             </div>
           </div>
-
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
-            <X size={16} />
-          </button>
         </div>
 
         {/* Interactive Theater Seat Grid + Selection Summary */}

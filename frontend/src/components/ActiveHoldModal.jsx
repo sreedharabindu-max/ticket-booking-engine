@@ -157,28 +157,15 @@ export default function ActiveHoldModal({
           )}
         </div>
 
-        {/* Event & Seat Count Summary */}
-        <div
-          style={{
-            padding: '10px 12px',
-            borderRadius: 12,
-            background: 'var(--bg-inset)',
-            border: '1px solid var(--border)',
-            marginBottom: 12,
-            fontSize: '0.84rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-          }}
-        >
-          <EventCoverImg
-            event={hold}
-            className="modal-cover-thumb"
-            style={{ width: 68, height: 50 }}
-          />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700 }}>{hold?.event_name || `Event #${hold?.event_id ?? ''}`}</div>
-            <div style={{ color: 'var(--cyan-bright)', marginTop: 2 }}>
+        {/* Wide Photorealistic Checkout Header Banner */}
+        <div className="modal-wide-banner" style={{ height: 110, marginBottom: 12 }}>
+          <EventCoverImg event={hold} className="ev-banner-img" />
+          <div className="ev-banner-fade" />
+          <div className="ev-banner-content" style={{ padding: 12, justifyContent: 'flex-end' }}>
+            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#f8fafc' }}>
+              {hold?.event_name || `Event #${hold?.event_id ?? ''}`}
+            </div>
+            <div style={{ color: '#22d3ee', fontSize: '0.8rem', fontWeight: 600 }}>
               {seats} Seat{seats > 1 ? 's' : ''} Locked
               {Array.isArray(hold?.seat_labels) && hold.seat_labels.length > 0
                 ? ` (${hold.seat_labels.join(', ')})`

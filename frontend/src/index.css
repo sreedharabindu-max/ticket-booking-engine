@@ -817,11 +817,31 @@ textarea {
 
 .ev-banner {
   position: relative;
-  height: 172px;
+  height: 184px;
   padding: 14px;
   overflow: hidden;
   background: #090d16;
   color: #f8fafc;
+}
+
+.ev-shimmer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    110deg,
+    rgba(16, 24, 39, 0.92) 8%,
+    rgba(30, 48, 72, 0.92) 18%,
+    rgba(16, 24, 39, 0.92) 33%
+  );
+  background-size: 200% 100%;
+  animation: evShimmer 1.3s linear infinite;
+}
+
+@keyframes evShimmer {
+  to {
+    background-position-x: -200%;
+  }
 }
 
 .ev-banner-img {
@@ -830,12 +850,13 @@ textarea {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   z-index: 0;
-  transition: transform 0.5s ease;
+  will-change: transform;
 }
 
 .ev-card:hover .ev-banner-img {
-  transform: scale(1.06);
+  transform: scale(1.05);
 }
 
 .ev-banner-fade {
@@ -843,10 +864,10 @@ textarea {
   inset: 0;
   z-index: 1;
   background: linear-gradient(
-    to top,
-    #090d16 5%,
-    rgba(9, 13, 22, 0.45) 55%,
-    rgba(9, 13, 22, 0.25) 100%
+    180deg,
+    rgba(9, 13, 22, 0.55) 0%,
+    rgba(9, 13, 22, 0.12) 45%,
+    rgba(9, 13, 22, 0.92) 100%
   );
   pointer-events: none;
 }
@@ -875,12 +896,24 @@ textarea {
   border-color: rgba(251, 191, 36, 0.45);
 }
 
+.modal-wide-banner {
+  position: relative;
+  height: 148px;
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  background: #090d16;
+  border: 1px solid rgba(6, 182, 212, 0.28);
+}
+
 .modal-cover-thumb {
   object-fit: cover;
+  object-position: center;
   border-radius: 12px;
   border: 1px solid rgba(6, 182, 212, 0.32);
   background: #090d16;
   flex-shrink: 0;
+  position: relative;
 }
 
 .ev-progress {

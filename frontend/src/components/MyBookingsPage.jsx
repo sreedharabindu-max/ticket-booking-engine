@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CalendarPlus, ChevronDown, Clock, QrCode, RefreshCw, Send, Ticket, Zap } from './Icons';
 import CountdownTimer from './CountdownTimer';
 import { downloadEventIcs, formatLocalDateTime } from '../utils/dateFormat';
+import EventCoverImg from './EventCoverImg';
 
 function ActiveHoldRow({ hold, busyId, onExtendHold, onCancelHold, onOpenHoldModal, onRefresh }) {
   const [secondsLeft, setSecondsLeft] = useState(120);
@@ -242,23 +243,42 @@ export default function MyBookingsPage({
                       gap: 12,
                     }}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: '1rem' }}>{b.event_name}</strong>
-                        <span
-                          className={`badge-pill ${checkedIn ? 'badge-cyan' : 'badge-emerald'}`}
-                          style={{ fontSize: '0.68rem' }}
-                        >
-                          {checkedIn ? 'CHECKED IN' : 'CONFIRMED'}
-                        </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: 92,
+                          height: 64,
+                          borderRadius: 12,
+                          overflow: 'hidden',
+                          border: '1px solid rgba(6, 182, 212, 0.3)',
+                          flexShrink: 0,
+                          background: '#090d16',
+                        }}
+                      >
+                        <EventCoverImg
+                          event={b}
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
                       </div>
-                      <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--cyan-bright)' }}>
-                        Booking ID: {b.id} • Hold ID: {b.hold_id || '—'}
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        {formatLocalDateTime(b.event_date)} • {b.seats_count} seat(s) •{' '}
-                        {b.event_venue || b.venue || 'Main Auditorium'} •{' '}
-                        {totalPaid > 0 ? `₹${totalPaid.toLocaleString('en-IN')}` : 'Free Pass'}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: '1rem' }}>{b.event_name}</strong>
+                          <span
+                            className={`badge-pill ${checkedIn ? 'badge-cyan' : 'badge-emerald'}`}
+                            style={{ fontSize: '0.68rem' }}
+                          >
+                            {checkedIn ? 'CHECKED IN' : 'CONFIRMED'}
+                          </span>
+                        </div>
+                        <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--cyan-bright)' }}>
+                          Booking ID: {b.id} • Hold ID: {b.hold_id || '—'}
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          {formatLocalDateTime(b.event_date)} • {b.seats_count} seat(s) •{' '}
+                          {b.event_venue || b.venue || 'Main Auditorium'} •{' '}
+                          {totalPaid > 0 ? `₹${totalPaid.toLocaleString('en-IN')}` : 'Free Pass'}
+                        </div>
                       </div>
                     </div>
 

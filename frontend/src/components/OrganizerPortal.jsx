@@ -452,14 +452,26 @@ export default function OrganizerPortal({ events, bookings = [], token, onCreate
 
             <div>
               <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: 6 }}>
-                Cover Image URL (Optional)
+                Event Cover Photo URL (Optional)
               </label>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <EventCoverImg
-                  event={{ name: name || category, venue, category, image_url: imageUrl }}
-                  className="modal-cover-thumb"
-                  style={{ width: 64, height: 42 }}
-                />
+                <div
+                  style={{
+                    position: 'relative',
+                    width: 80,
+                    height: 46,
+                    borderRadius: 10,
+                    overflow: 'hidden',
+                    border: '1px solid rgba(6, 182, 212, 0.35)',
+                    flexShrink: 0,
+                    background: '#090d16',
+                  }}
+                >
+                  <EventCoverImg
+                    event={{ name: name || category, venue, category, image_url: imageUrl }}
+                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                </div>
                 <input
                   className="sl-input"
                   type="url"
