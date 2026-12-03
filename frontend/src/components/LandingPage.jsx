@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Lock, Search, ShieldCheck, Sparkles, Ticket, Zap } from './Icons';
+import { isBenchmarkEvent } from '../utils/eventMetadata';
 
 const CITIES = ['Hyderabad', 'Bengaluru', 'Mumbai', 'Delhi'];
 
@@ -18,6 +19,7 @@ export default function LandingPage({
 
   const topEvent = useMemo(() => {
     return (
+      events.find((e) => !isBenchmarkEvent(e) && Number(e.available_seats) > 0) ||
       events.find((e) => Number(e.available_seats) > 0) ||
       events[0] || {
         id: null,

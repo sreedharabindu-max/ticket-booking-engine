@@ -32,5 +32,27 @@
 - **Prompt:** Configured `backend/src/db/pool.js` and `.env` to connect the backend to Neon cloud PostgreSQL.
 - **What AI Produced:** Default connection string from Neon included `&channel_binding=require`, and running `npm start` before running `npm run migrate` caused the background sweeper to fail with `relation "holds" does not exist`.
 - **What Was Wrong:** Node `pg` driver emitted SSL compatibility warnings with `channel_binding=require`, and starting the sweeper prior to schema migration threw unhandled relation errors.
-- **What I Did Instead:** Cleaned the `DATABASE_URL` parameters to `?sslmode=require`, configured SSL in `pool.js`, and executed `npm run migrate` to initialize all tables and constraints before starting the server.
+- **What I Did Instead:** Cleaned the `DATABASE_URL` parameters to `?sslmode=require`, configured SSL in `pool.js`, added `ensureSchema()` auto-boot execution of `init.sql`, and verified migrations against Neon.
 - **Commit:** `feat: setup postgres schema, migrations, and JWT auth`
+
+## Entry 6 - December 3, 2026 (Real-Time SSE Sync, Priority Waitlist & Google Auth)
+- **Prompt:** Upgraded SeatLock with Server-Sent Events (`/api/events/stream`), sold-out Priority Waitlist (`waitlist` table), Google Sign-In (`POST /api/auth/google`), and ticket pricing (`ticket_price`).
+- **Implementation:** Added `eventsBus.js` broadcasting inventory mutations immediately to connected dashboards, added FIFO waitlist join/leave routes with instant UI reopen alerts, and supported `ticket_price` end-to-end across holds, bookings, and promo calculations.
+
+## Entry 7 - December 3, 2026 (Obsidian Aurora UI, Interactive Seat Map & Mint-Sky Light Theme)
+- **Prompt:** Redesigned the frontend into the Deep Obsidian (`#090D16`), Aurora Emerald (`#10B981`), and Neon Cyan (`#06B6D4`) dark glassmorphic platform (`LandingPage`, split-screen `AuthPage` with holographic pass, `EventsDashboard` with G5 `Reconciled ✓` badges, curved `Rows A–H` seat selector, `ActiveHoldModal` with promo codes & G3 network retry simulator, `MyBookingsPage` boarding-pass QR E-Tickets, `OrganizerPortal`, and `ConcurrencyTesterDrawer`), plus a persistent Dark/Light (`Mint-Sky`) switcher.
+- **Debug Fix:** Caught and resolved React Rules-of-Hooks crash (`#310`) triggered when opening modals cleanly by placing all hooks above early conditional returns, repairing `CountdownTimer` tick updates, and wrapping all modals in `ModalErrorBoundary`.
+
+## Entry 8 - December 3, 2026 (Postgres Startup Catalog Seeding & Word-Boundary Filter Inference)
+- **Prompt:** Fixed empty city/category tabs on Live Events by seeding 9 default Hyderabad, Bengaluru, Mumbai, and Delhi events idempotently inside `backend/src/db/seed.js` and adding smart metadata inference (`eventMetadata.js`).
+- **Debug Fix:** Resolved two real defects: (1) Postgres parameter-typing errors inside the initial `SELECT ... INTERVAL` seed SQL (`seed.js`), and (2) substring regex `/ai/` falsely classifying `"Main Auditorium"` under `Technology` instead of `Music`/`General` (fixed with `\b` word boundaries).
+
+## Entry 9 - December 3, 2026 (1-Time Extension Rule, `.ics` & Share Links, G4 Ticket Transfer & Gate Check-In)
+- **Prompt:** Added optional production ticketing enhancements without altering G1–G5 guarantees:
+  - Server- and UI-enforced one-time `+60s` hold extension unlocked under `00:30` remaining.
+  - Readable local date formatting (`dateFormat.js`), `?event=<uuid>` shareable deep links, and `.ics` calendar exports.
+  - Atomic, G4-verified confirmed Ticket Transfer (`POST /api/bookings/:id/transfer`).
+  - Gate E-Ticket Verifier check-in (`POST /api/bookings/:id/checkin`) flagging duplicate entries (`409`), plus Organizer event sales/revenue stats and CSV booking exports.
+
+## Entry 10 - December 3, 2026 (Precision HD Event Photography & Pre-Submission Polish)
+- **Prompt:** Replaced plain banner headers with a multi-tier HD Unsplash photography resolver (`getEventPhoto` in `eventImages.js` with `image_url` persistence, keyword matching across Symphony, Electronic, Jazz, Tech/AI, Stadium, Comedy, Arts, and Data Center benchmarks, shimmer loading, vignette fades, secondary-photo fallbacks, and wide checkout headers). Prioritized real ticketed events above automated benchmark events in `EventsDashboard.jsx` and `LandingPage.jsx`, and finalized `README.md` & `PROMPTS.md` for submission.

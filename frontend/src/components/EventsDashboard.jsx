@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, Calendar, Check, Clock, Copy, Heart, MapPin, Search, ShieldCheck, Sparkles, Ticket } from './Icons';
-import { EVENT_CATEGORIES, FILTER_CITIES, inferEventCategory, inferEventCity } from '../utils/eventMetadata';
+import { EVENT_CATEGORIES, FILTER_CITIES, inferEventCategory, inferEventCity, isBenchmarkEvent } from '../utils/eventMetadata';
 import { buildEventShareUrl, formatLocalDateTime } from '../utils/dateFormat';
 import EventCoverImg from './EventCoverImg';
 
@@ -61,7 +61,7 @@ export default function EventsDashboard({
 
   const filteredEvents = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return events.filter((ev) => {
+    const matched = events.filter((ev) => {
       if (savedOnly && !bookmarks.includes(ev.id)) return false;
       const resolvedCity = inferEventCity(ev);
       const resolvedCategory = inferEventCategory(ev);
@@ -72,6 +72,11 @@ export default function EventsDashboard({
       if (availableOnly && Number(ev.available_seats || 0) <= 0) return false;
       return true;
     });
+
+    // Prioritize real ticketed events at the top; place automated G1/G3-G5 benchmark events at the bottom
+    const realEvents = matched.filter((ev) => !isBenchmarkEvent(ev));
+    const benchmarkEvents = matched.filter((ev) => isBenchmarkEvent(ev));
+    return [...realEvents, ...benchmarkEvents];
   }, [events, savedOnly, bookmarks, search, city, category, availableOnly]);
 
   return (

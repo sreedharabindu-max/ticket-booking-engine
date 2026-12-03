@@ -1,6 +1,18 @@
-# Limited-Capacity Event Seat Booking System (SeatLock)
+# SeatLock — Limited-Capacity Event Seat Booking System
 
-A production-ready, full-stack event seat booking system built with **Node.js + Express + raw `pg`** (no ORMs) and **React + Vite**. Designed to enforce strict concurrency, automatic hold expiry, idempotent confirmation, server-side authorization, and exact inventory reconciliation under high load.
+A production-grade, full-stack event ticketing platform built with **Node.js + Express + raw `pg` PostgreSQL** (no ORMs) and **React + Vite**, designed to enforce strict concurrency serialization, automatic hold expiry, idempotent checkout, server-side ownership enforcement, and exact inventory reconciliation under load.
+
+- **Live Deployed Web App:** https://ticket-booking-engine-1.onrender.com/
+- **Live Backend API:** https://ticket-booking-engine-t9pj.onrender.com/ (`GET /api/health`)
+
+---
+
+## Key Platform Capabilities
+
+- **Concurrency-Safe Reservation Flow:** Reserve seats for 120 seconds (`POST /api/holds`) with a live `MM:SS` countdown ring, one-time `+60s` hold extension (unlocked under 30 seconds remaining), payment method selector (`Instant Lock`, `UPI / QR`, `Card`), promo codes (`SEATLOCK20`, `FIRST100`, `SEAT10`), and idempotent confirmation (`POST /api/bookings/confirm`).
+- **Interactive Discovery & Themes:** Deep Obsidian (`#090D16`) + Aurora Emerald (`#10B981`) + Neon Cyan (`#06B6D4`) dark glassmorphic UI with persistent **Dark / Light (Mint-Sky)** mode toggle, smart city (`Hyderabad`, `Bengaluru`, `Mumbai`, `Delhi`) & category (`Music`, `Technology`, `Sports`, `Comedy`, `Arts & Design`, `General`) filters, high-definition keyword-matched event cover photography, wishlist bookmarks, priority waitlist with live reopen banners, and `?event=<uuid>` shareable deep links.
+- **Interactive Theater Seat Grid & Boarding-Pass E-Tickets:** Selectable `Rows A–H` seat map + `- / +` stepper, QR E-Ticket Pass modal (`Print`, `Save Pass`, `Add to Calendar (.ics)`), G4 ownership-verified Ticket Transfer by email (`POST /api/bookings/:id/transfer`), and atomic booking cancellation (`POST /api/bookings/:id/cancel`).
+- **Organizer Studio & Live Gate / Stress Tester:** Publish ticketed events with pricing tiers and optional Cover Image URL, inspect live sales/revenue metrics with **Export Bookings (CSV)**, verify gate passes (`VALID FOR ENTRY` / `CHECKED IN` / `CANCELLED`) with duplicate scan protection (`POST /api/bookings/:id/checkin`), and run 10x concurrent hold race & G3 retry simulations right inside the UI.
 
 ---
 
@@ -11,30 +23,30 @@ event-seat-booking/
 ├── backend/
 │   ├── package.json
 │   ├── .env.example
-│   ├── .env
 │   ├── src/
 │   │   ├── db/
-│   │   │   ├── init.sql          # PostgreSQL schema & CHECK/UNIQUE constraints
+│   │   │   ├── init.sql          # PostgreSQL schema, CHECK/UNIQUE constraints & indexes
 │   │   │   ├── migrate.js        # Schema migration runner
-│   │   │   └── pool.js           # pg Pool with cloud SSL support
+│   │   │   ├── pool.js           # pg Pool with resilient retry & SSL support
+│   │   │   └── seed.js           # Idempotent startup catalog seeding across cities/categories
 │   │   ├── jobs/
 │   │   │   └── sweeper.js        # 5-second background hold expiry sweeper
 │   │   ├── middleware/
 │   │   │   └── auth.js           # JWT Bearer authentication middleware
 │   │   ├── routes/
-│   │   │   ├── auth.js           # POST /api/auth/signup, /api/auth/login
-│   │   │   ├── events.js         # POST /api/events, GET /api/events
-│   │   │   ├── holds.js          # POST /api/holds, POST /api/holds/:id/cancel
-│   │   │   └── bookings.js       # POST /api/bookings/confirm, /:id/cancel, GET /my
+│   │   │   ├── auth.js           # POST /api/auth/signup, /login, /google
+│   │   │   ├── events.js         # /events CRUD, SSE /stream, /analytics, /ledger, /bookings, /waitlist
+│   │   │   ├── holds.js          # POST /api/holds, /:id/extend (1-time), /:id/cancel
+│   │   │   └── bookings.js       # /confirm, /:id/cancel, /:id/transfer, /:id/checkin, /:id/verify, /my
 │   │   ├── utils/
+│   │   │   ├── eventsBus.js      # Server-Sent Events (SSE) broadcaster
 │   │   │   └── expiry.js         # Transactional releaseExpiredHolds helper
-│   │   └── server.js             # Express entrypoint + /api/health + sweeper
+│   │   └── server.js             # Express entrypoint + ensureSchema() + /api/health + sweeper
 │   └── tests/
 │       └── guarantees.test.js    # Automated G1, G3, G4, G5 verification suite
 ├── frontend/
 │   ├── package.json
 │   ├── .env.example
-│   ├── .env
 │   ├── index.html
 │   ├── vite.config.js
 │   └── src/
@@ -42,12 +54,26 @@ event-seat-booking/
 │       ├── App.jsx
 │       ├── index.css
 │       ├── main.jsx
+│       ├── utils/
+│       │   ├── dateFormat.js     # Local date/time formatting, share URLs & .ics generator
+│       │   ├── eventImages.js    # Multi-tier precision event photography resolver + fallbacks
+│       │   └── eventMetadata.js  # City/category inference & benchmark event sorting helpers
 │       └── components/
 │           ├── ActiveHoldModal.jsx
-│           ├── AuthView.jsx
+│           ├── AuthPage.jsx
+│           ├── ConcurrencyTesterDrawer.jsx
 │           ├── CountdownTimer.jsx
+│           ├── EventCoverImg.jsx
+│           ├── EventDetailsModal.jsx
+│           ├── EventLedgerModal.jsx
 │           ├── EventsDashboard.jsx
-│           └── MyBookingsPage.jsx
+│           ├── Icons.jsx
+│           ├── LandingPage.jsx
+│           ├── ModalErrorBoundary.jsx
+│           ├── MyBookingsPage.jsx
+│           ├── OrganizerPortal.jsx
+│           └── TicketModal.jsx
+├── PROMPTS.md
 └── README.md
 ```
 
@@ -55,34 +81,34 @@ event-seat-booking/
 
 ## Architecture & PostgreSQL Guarantees (G1–G5)
 
-Using raw `pg` transactions and row-level locking gives direct control over PostgreSQL concurrency primitives:
+Using raw `pg` transactions and row-level locking ensures direct control over PostgreSQL concurrency primitives:
 
-1. **G1 — No Oversell Under Load**
-   - `events.available_seats` has a database-level `CHECK (available_seats >= 0 AND available_seats <= total_capacity)`.
-   - `POST /api/holds` runs inside a `BEGIN ... COMMIT` transaction: it lazily releases expired holds for the target event, then executes a single atomic conditional update:
+1. **G1 — Atomic Row-Level Holds (No Overselling Under Load)**
+   - `events.available_seats` enforces `CHECK (available_seats >= 0 AND available_seats <= total_capacity)`.
+   - `POST /api/holds` runs inside a `BEGIN ... COMMIT` transaction: lazily expires elapsed holds, then executes:
      ```sql
      UPDATE events
      SET available_seats = available_seats - $1
      WHERE id = $2 AND available_seats >= $1
      RETURNING *
      ```
-   - PostgreSQL acquires a row-level lock on the event row for that update. If concurrent requests exhaust seats first, `rowCount === 0` triggers a `ROLLBACK` and returns `409 Conflict`.
+   - Concurrent contenders serialize on the PostgreSQL row lock; losing requests get `rowCount === 0`, roll back cleanly, and return `409 Conflict`.
 
-2. **G2 — Holds Release Themselves**
-   - `releaseExpiredHolds(client, eventId)` queries expired `'ACTIVE'` holds using `FOR UPDATE SKIP LOCKED` so concurrent sweepers and requests never block each other or double-restore seats, marks them `'EXPIRED'`, and adds `seats_count` back to `events.available_seats` in the same transaction.
-   - Executed both by a 5-second background interval (`src/jobs/sweeper.js`) and lazily before `GET /api/events`, `POST /api/holds`, and `GET /api/bookings/my`.
+2. **G2 — 120s Hold Auto-Expiry & One-Time `+60s` Extension**
+   - `releaseExpiredHolds(client, eventId)` selects overdue `'ACTIVE'` holds using `FOR UPDATE SKIP LOCKED` so concurrent sweepers and reads never double-restore seats, marks them `'EXPIRED'`, and restores `seats_count` atomically.
+   - Executed by the 5-second background interval (`src/jobs/sweeper.js`) and lazily before event/hold/booking reads.
+   - `POST /api/holds/:id/extend` allows at most one `+60s` extension (`extended_count < 1`, capped via `LEAST(created_at + INTERVAL '3 minutes', expires_at + INTERVAL '1 minute')`), enforced via row lock.
 
-3. **G3 — Idempotent Confirm**
-   - `bookings.idempotency_key` has a `UNIQUE` constraint and `bookings.hold_id` has a `UNIQUE` constraint.
-   - `POST /api/bookings/confirm` checks `idempotency_key` before and after acquiring `FOR UPDATE` on the hold row, and catches PostgreSQL unique-violation error `23505` as a fallback so concurrent duplicate confirmation requests always return the single stored booking without double-booking.
+3. **G3 — Idempotent Booking Confirmation**
+   - `bookings.idempotency_key` and `bookings.hold_id` enforce database `UNIQUE` constraints.
+   - `POST /api/bookings/confirm` verifies `idempotency_key` before and after acquiring `FOR UPDATE` on the hold row, catching PostgreSQL `23505` collisions so network retries always return the single original booking (`200 OK`).
 
-4. **G4 — Owners Only (Server-Side Authorization)**
-   - `POST /api/holds/:id/cancel`, `POST /api/bookings/confirm`, and `POST /api/bookings/:id/cancel` lock the target row with `FOR UPDATE` and verify `row.user_id === req.user.id` from the verified JWT before mutating state, returning `403 Forbidden` otherwise.
+4. **G4 — Server-Side Ownership Enforcement**
+   - `POST /api/holds/:id/cancel`, `POST /api/holds/:id/extend`, `POST /api/bookings/confirm`, `POST /api/bookings/:id/cancel`, and `POST /api/bookings/:id/transfer` lock the target row `FOR UPDATE` and check `row.user_id === req.user.id` from the JWT before mutating state (`403 Forbidden` otherwise).
 
-5. **G5 — Exact Book Reconciliation**
-   - Every seat-moving state transition (`hold`, `expire`, `cancel hold`, `confirm booking`, `cancel booking`) updates `holds`/`bookings` and `events.available_seats` within the same ACID transaction.
-   - `GET /api/events` runs `releaseExpiredHolds` inside a transaction and computes `active_holds` and `confirmed_bookings` in a consistent snapshot, guaranteeing:
-     `total_capacity === available_seats + active_holds + confirmed_bookings`.
+5. **G5 — Exact Global Inventory Reconciliation**
+   - Every seat-moving state transition updates holds/bookings and `events.available_seats` in the same ACID transaction.
+   - Snapshot queries guarantee `total_capacity === available_seats + active_holds + confirmed_bookings` across all events at all times, displayed live with `Reconciled ✓` badges and `/api/events/:id/ledger`.
 
 ---
 
@@ -92,8 +118,8 @@ Using raw `pg` transactions and row-level locking gives direct control over Post
 | Variable | Description | Example |
 | --- | --- | --- |
 | `PORT` | Express API port | `5000` |
-| `DATABASE_URL` | PostgreSQL connection string (Neon, Render, or local Postgres) | `postgresql://user:pass@host:5432/dbname?sslmode=require` |
-| `JWT_SECRET` | Secret key used to sign/verify JWTs | `super_secret_jwt_key_2026` |
+| `DATABASE_URL` | PostgreSQL connection string (Neon / Render / local) | `postgresql://user:pass@host:5432/dbname?sslmode=require` |
+| `JWT_SECRET` | Secret key used to sign/verify JWT tokens | `super_secret_jwt_key_2026` |
 
 ### `frontend/.env`
 | Variable | Description | Example |
@@ -102,17 +128,12 @@ Using raw `pg` transactions and row-level locking gives direct control over Post
 
 ---
 
-## Local Setup, Migration, Run & Test Commands
+## Local Setup, Run & Verification
 
 ### 1. Install Dependencies
 ```bash
-# Backend
-cd backend
-npm install
-
-# Frontend
-cd ../frontend
-npm install
+cd backend && npm install
+cd ../frontend && npm install
 ```
 
 ### 2. Configure Database & Run Migrations
@@ -123,21 +144,27 @@ npm run migrate
 ```
 
 ### 3. Start Backend & Frontend Servers
-In terminal 1 (Backend on `http://localhost:5000`):
+Terminal 1 (Backend on `http://localhost:5000`):
 ```bash
 cd backend
 npm start
 ```
 
-In terminal 2 (Frontend on `http://localhost:5173`):
+Terminal 2 (Frontend on `http://localhost:5173`):
 ```bash
 cd frontend
 npm run dev
 ```
 
-### 4. Run Automated Concurrency & Guarantees Tests
-With the backend server running on `http://localhost:5000` and connected to PostgreSQL:
+### 4. Run Backend G1–G5 Guarantee Tests & Production Build
+With the backend running (or passing `API_URL=https://ticket-booking-engine-t9pj.onrender.com`):
 ```bash
 cd backend
 npm test
+```
+
+Verify the frontend production bundle:
+```bash
+cd frontend
+npm run build
 ```

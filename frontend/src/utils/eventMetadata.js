@@ -50,3 +50,8 @@ export function inferEventCategory(event = {}) {
 
   return 'General';
 }
+
+export function isBenchmarkEvent(event = {}) {
+  const hay = `${event?.name || event?.event_name || ''} ${event?.venue || event?.event_venue || ''}`.toLowerCase();
+  return /(g1 race|g1 load|g3-g5|concurrency stress bench|race benchmark|race probe|stress bench|load event)/.test(hay);
+}
