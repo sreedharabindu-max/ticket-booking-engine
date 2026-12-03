@@ -3,6 +3,7 @@ import { Calendar, Check, Download, IndianRupee, MapPin, PlusCircle, ShieldCheck
 import { EVENT_CATEGORIES, HOST_CITIES } from '../utils/eventMetadata';
 import { api } from '../api';
 import { formatLocalDateTime } from '../utils/dateFormat';
+import EventCoverImg from './EventCoverImg';
 
 const PRESET_CAPACITIES = [10, 25, 50, 100];
 const CATEGORIES = EVENT_CATEGORIES;
@@ -15,6 +16,7 @@ export default function OrganizerPortal({ events, bookings = [], token, onCreate
   const [category, setCategory] = useState('Music');
   const [ticketPrice, setTicketPrice] = useState(799);
   const [totalCapacity, setTotalCapacity] = useState(50);
+  const [imageUrl, setImageUrl] = useState('');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -89,11 +91,13 @@ export default function OrganizerPortal({ events, bookings = [], token, onCreate
         venue: formattedVenue,
         event_date: eventDate.trim(),
         category,
+        image_url: imageUrl.trim(),
         ticket_price: Number(ticketPrice || 0),
         total_capacity: Number(totalCapacity),
         description: description.trim(),
       });
       setName('');
+      setImageUrl('');
       setDescription('');
     } catch (err) {
       setError(err.message || 'Failed to create event');
@@ -215,6 +219,13 @@ export default function OrganizerPortal({ events, bookings = [], token, onCreate
             }}
           >
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, flex: 1 }}>
+              {selectedEvent && (
+                <EventCoverImg
+                  event={selectedEvent}
+                  className="modal-cover-thumb"
+                  style={{ width: 64, height: 44 }}
+                />
+              )}
               <span className="badge-pill badge-emerald">ORGANIZER SALES ANALYTICS</span>
               <select
                 className="sl-select"
@@ -436,6 +447,26 @@ export default function OrganizerPortal({ events, bookings = [], token, onCreate
                     </button>
                   ))}
                 </div>
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: 6 }}>
+                Cover Image URL (Optional)
+              </label>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <EventCoverImg
+                  event={{ name: name || category, venue, category, image_url: imageUrl }}
+                  className="modal-cover-thumb"
+                  style={{ width: 64, height: 42 }}
+                />
+                <input
+                  className="sl-input"
+                  type="url"
+                  placeholder="Auto-match by Category (or paste https://...)"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                />
               </div>
             </div>
 

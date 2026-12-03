@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, CreditCard, QrCode, RefreshCw, ShieldCheck, Tag, X, Zap } from './Icons';
 import CountdownTimer from './CountdownTimer';
+import EventCoverImg from './EventCoverImg';
 
 const PAYMENT_METHODS = [
   { id: 'instant', label: 'Instant Lock', icon: Zap },
@@ -159,20 +160,30 @@ export default function ActiveHoldModal({
         {/* Event & Seat Count Summary */}
         <div
           style={{
-            padding: '10px 14px',
+            padding: '10px 12px',
             borderRadius: 12,
             background: 'var(--bg-inset)',
             border: '1px solid var(--border)',
             marginBottom: 12,
             fontSize: '0.84rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
           }}
         >
-          <div style={{ fontWeight: 700 }}>{hold?.event_name || `Event #${hold?.event_id ?? ''}`}</div>
-          <div style={{ color: 'var(--cyan-bright)', marginTop: 2 }}>
-            {seats} Seat{seats > 1 ? 's' : ''} Locked
-            {Array.isArray(hold?.seat_labels) && hold.seat_labels.length > 0
-              ? ` (${hold.seat_labels.join(', ')})`
-              : ''}
+          <EventCoverImg
+            event={hold}
+            className="modal-cover-thumb"
+            style={{ width: 68, height: 50 }}
+          />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 700 }}>{hold?.event_name || `Event #${hold?.event_id ?? ''}`}</div>
+            <div style={{ color: 'var(--cyan-bright)', marginTop: 2 }}>
+              {seats} Seat{seats > 1 ? 's' : ''} Locked
+              {Array.isArray(hold?.seat_labels) && hold.seat_labels.length > 0
+                ? ` (${hold.seat_labels.join(', ')})`
+                : ''}
+            </div>
           </div>
         </div>
 

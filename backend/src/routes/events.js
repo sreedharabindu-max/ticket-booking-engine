@@ -127,7 +127,7 @@ function inferCity(name = '', venue = '', explicitCity) {
 }
 
 router.post('/', authenticateToken, async (req, res) => {
-  const { name, total_capacity, city, venue, event_date, category, description, ticket_price } = req.body || {};
+  const { name, total_capacity, city, venue, event_date, category, description, ticket_price, image_url } = req.body || {};
 
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'Event name is required' });
@@ -149,6 +149,10 @@ router.post('/', authenticateToken, async (req, res) => {
   const cleanCategory = inferCategory(name, category);
   const cleanDescription =
     typeof description === 'string' ? description.trim().slice(0, 1000) : '';
+  const cleanImageUrl =
+    typeof image_url === 'string' && /^https?:\/\//i.test(image_url.trim())
+      ? image_url.trim().slice(0, 500)
+      : '';
   let parsedDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   if (event_date) {
     const candidate = new Date(event_date);
@@ -159,10 +163,10 @@ router.post('/', authenticateToken, async (req, res) => {
 
   try {
     const { rows } = await pool.resilientQuery(
-      `INSERT INTO events (organizer_id, name, city, venue, event_date, category, description, ticket_price, total_capacity, available_seats)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
-       RETURNING id, organizer_id, name, COALESCE(city, '') AS city, venue, event_date, category, description, ticket_price, total_capacity, available_seats, created_at`,
-      [req.user.id, name.trim(), cleanCity, cleanVenue, parsedDate.toISOString(), cleanCategory, cleanDescription, price, capacity]
+      `INSERT INTO events (organizer_id, name, city, venue, event_date, category, description, image_url, ticket_price, total_capacity, available_seats)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+       RETURNING id, organizer_id, name, COALESCE(city, '') AS city, venue, event_date, category, description, COALESCE(image_url, '') AS image_url, ticket_price, total_capacity, available_seats, created_at`,
+      [req.user.id, name.trim(), cleanCity, cleanVenue, parsedDate.toISOString(), cleanCategory, cleanDescription, cleanImageUrl, price, capacity]
     );
 
     const created = {
@@ -196,6 +200,7 @@ router.get('/', async (req, res) => {
           e.event_date,
           e.category,
           e.description,
+          COALESCE(e.image_url, '') AS image_url,
           COALESCE(e.ticket_price, 0)::int AS ticket_price,
           e.total_capacity,
           e.available_seats,

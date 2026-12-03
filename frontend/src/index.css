@@ -817,11 +817,70 @@ textarea {
 
 .ev-banner {
   position: relative;
-  height: 158px;
+  height: 172px;
   padding: 14px;
+  overflow: hidden;
+  background: #090d16;
+  color: #f8fafc;
+}
+
+.ev-banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  transition: transform 0.5s ease;
+}
+
+.ev-card:hover .ev-banner-img {
+  transform: scale(1.06);
+}
+
+.ev-banner-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    to top,
+    #090d16 5%,
+    rgba(9, 13, 22, 0.45) 55%,
+    rgba(9, 13, 22, 0.25) 100%
+  );
+  pointer-events: none;
+}
+
+.ev-banner-content {
+  position: relative;
+  z-index: 2;
+  height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+}
+
+.ev-banner .badge-pill {
+  background: rgba(9, 13, 22, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.ev-banner .badge-cyan {
+  color: #67e8f9;
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+.ev-banner .badge-amber {
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.modal-cover-thumb {
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid rgba(6, 182, 212, 0.32);
+  background: #090d16;
+  flex-shrink: 0;
 }
 
 .ev-progress {

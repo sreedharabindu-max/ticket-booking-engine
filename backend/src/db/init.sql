@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS events (
   event_date TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '7 days'),
   category VARCHAR(50) NOT NULL DEFAULT 'Concerts',
   description TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
   ticket_price INT NOT NULL DEFAULT 0 CHECK (ticket_price >= 0),
   total_capacity INT NOT NULL CHECK (total_capacity > 0),
   available_seats INT NOT NULL CHECK (available_seats >= 0 AND available_seats <= total_capacity),
@@ -29,6 +30,7 @@ ALTER TABLE events
   ADD COLUMN IF NOT EXISTS event_date TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '7 days'),
   ADD COLUMN IF NOT EXISTS category VARCHAR(50) NOT NULL DEFAULT 'Concerts',
   ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS ticket_price INT NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS holds (

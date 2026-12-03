@@ -204,6 +204,9 @@ export default function App() {
       setActiveHoldModal({
         ...hold,
         event_name: ev.name,
+        event_venue: ev.venue,
+        category: ev.category,
+        event_image_url: ev.image_url,
         ticket_price: ev.ticket_price || 0,
         seat_labels: seatLabels,
         idempotency_key: makeUuid(),

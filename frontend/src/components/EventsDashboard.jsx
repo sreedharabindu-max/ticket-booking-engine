@@ -2,18 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, Calendar, Check, Clock, Copy, Heart, MapPin, Search, ShieldCheck, Sparkles, Ticket } from './Icons';
 import { EVENT_CATEGORIES, FILTER_CITIES, inferEventCategory, inferEventCity } from '../utils/eventMetadata';
 import { buildEventShareUrl, formatLocalDateTime } from '../utils/dateFormat';
+import EventCoverImg from './EventCoverImg';
 
 const CITIES = FILTER_CITIES;
 const CATEGORIES = ['All', ...EVENT_CATEGORIES];
-
-const BANNER_CLASS_MAP = {
-  Music: 'ev-banner-Music',
-  Technology: 'ev-banner-Technology',
-  Sports: 'ev-banner-Sports',
-  Comedy: 'ev-banner-Comedy',
-  'Arts & Design': 'ev-banner-Arts',
-  General: 'ev-banner-General',
-};
 
 export default function EventsDashboard({
   events,
@@ -269,60 +261,63 @@ export default function EventsDashboard({
 
             return (
               <article key={ev.id} className="ev-card">
-                <div
-                  className={`ev-banner ${BANNER_CLASS_MAP[cat] || 'ev-banner-General'}`}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <span className="badge-pill badge-cyan">{cat}</span>
-                      <span className="badge-pill badge-amber">
-                        {price > 0 ? `₹${price.toLocaleString('en-IN')}` : 'Free'}
+                <div className="ev-banner">
+                  <EventCoverImg event={ev} className="ev-banner-img" />
+                  <div className="ev-banner-fade" />
+                  <div className="ev-banner-content">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <span className="badge-pill badge-cyan">{cat}</span>
+                        <span className="badge-pill badge-amber">
+                          {price > 0 ? `₹${price.toLocaleString('en-IN')}` : 'Free'}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => onToggleBookmark(ev.id)}
+                        title={isSaved ? 'Remove from Saved Events' : 'Save Event'}
+                        style={{
+                          borderColor: isSaved ? 'var(--emerald)' : 'rgba(148,163,184,0.35)',
+                          background: 'rgba(9,13,22,0.78)',
+                        }}
+                      >
+                        <Heart
+                          size={15}
+                          fill={isSaved ? '#10b981' : 'none'}
+                          color={isSaved ? '#34d399' : '#e2e8f0'}
+                        />
+                      </button>
+                    </div>
+
+                    {soldOut && (
+                      <div
+                        className="display-font"
+                        style={{
+                          alignSelf: 'center',
+                          padding: '6px 16px',
+                          borderRadius: 10,
+                          background: 'rgba(239, 68, 68, 0.28)',
+                          border: '1px solid rgba(239, 68, 68, 0.55)',
+                          color: '#fecaca',
+                          fontWeight: 700,
+                          letterSpacing: '0.12em',
+                          fontSize: '0.92rem',
+                          backdropFilter: 'blur(6px)',
+                        }}
+                      >
+                        SOLD OUT
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', color: '#f1f5f9' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Calendar size={12} color="#22d3ee" />
+                        {formatLocalDateTime(ev.event_date)}
                       </span>
+                      <span style={{ color: '#cbd5e1' }}>By {ev.organizer_name || 'SeatLock'}</span>
                     </div>
-
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => onToggleBookmark(ev.id)}
-                      title={isSaved ? 'Remove from Saved Events' : 'Save Event'}
-                      style={{
-                        borderColor: isSaved ? 'var(--emerald)' : 'rgba(148,163,184,0.35)',
-                        background: 'rgba(9,13,22,0.78)',
-                      }}
-                    >
-                      <Heart
-                        size={15}
-                        fill={isSaved ? '#10b981' : 'none'}
-                        color={isSaved ? '#34d399' : '#e2e8f0'}
-                      />
-                    </button>
-                  </div>
-
-                  {soldOut && (
-                    <div
-                      className="display-font"
-                      style={{
-                        alignSelf: 'center',
-                        padding: '6px 16px',
-                        borderRadius: 10,
-                        background: 'rgba(239, 68, 68, 0.24)',
-                        border: '1px solid rgba(239, 68, 68, 0.5)',
-                        color: '#fca5a5',
-                        fontWeight: 700,
-                        letterSpacing: '0.12em',
-                        fontSize: '0.92rem',
-                      }}
-                    >
-                      SOLD OUT
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', color: '#e2e8f0' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Calendar size={12} color="var(--cyan-bright)" />
-                      {formatLocalDateTime(ev.event_date)}
-                    </span>
-                    <span>By {ev.organizer_name || 'SeatLock'}</span>
                   </div>
                 </div>
 

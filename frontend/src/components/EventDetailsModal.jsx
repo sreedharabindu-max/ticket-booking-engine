@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, Check, Copy, FileSearch, Lock, MapPin, Minus, Plus, Ticket, X } from './Icons';
 import { buildEventShareUrl, downloadEventIcs, formatLocalDateTime } from '../utils/dateFormat';
+import EventCoverImg from './EventCoverImg';
 
 const ROW_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const SEATS_PER_ROW = 16;
@@ -89,23 +90,30 @@ export default function EventDetailsModal({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}>
-          <div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-              <span className="badge-pill badge-cyan">{event?.category || 'General'}</span>
-              <span className="badge-pill badge-amber">
-                {unitPrice > 0 ? `₹${unitPrice.toLocaleString('en-IN')} / seat` : 'Free'}
-              </span>
-              <span className={`badge-pill ${available > 0 ? 'badge-emerald' : 'badge-danger'}`}>
-                {available} / {capacity} Available
-              </span>
-            </div>
-            <h2 className="display-font" style={{ margin: '0 0 4px', fontSize: '1.55rem' }}>
-              {event?.name || 'Untitled Event'}
-            </h2>
-            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <MapPin size={14} color="var(--emerald-bright)" />
-              {event?.venue || 'Main Auditorium'} • {formatLocalDateTime(event?.event_date)}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+            <EventCoverImg
+              event={event}
+              className="modal-cover-thumb"
+              style={{ width: 92, height: 66 }}
+            />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                <span className="badge-pill badge-cyan">{event?.category || 'General'}</span>
+                <span className="badge-pill badge-amber">
+                  {unitPrice > 0 ? `₹${unitPrice.toLocaleString('en-IN')} / seat` : 'Free'}
+                </span>
+                <span className={`badge-pill ${available > 0 ? 'badge-emerald' : 'badge-danger'}`}>
+                  {available} / {capacity} Available
+                </span>
+              </div>
+              <h2 className="display-font" style={{ margin: '0 0 4px', fontSize: '1.45rem' }}>
+                {event?.name || 'Untitled Event'}
+              </h2>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <MapPin size={14} color="var(--emerald-bright)" />
+                {event?.venue || 'Main Auditorium'} • {formatLocalDateTime(event?.event_date)}
+              </div>
             </div>
           </div>
 

@@ -216,7 +216,7 @@ router.get('/my', authenticateToken, async (req, res) => {
       await releaseExpiredHolds(client);
 
       const holdsRes = await client.query(
-        `SELECT h.*, e.name AS event_name, e.venue AS event_venue, e.event_date, e.category, COALESCE(e.ticket_price, 0)::int AS ticket_price
+        `SELECT h.*, e.name AS event_name, e.venue AS event_venue, e.event_date, e.category, COALESCE(e.image_url, '') AS event_image_url, COALESCE(e.ticket_price, 0)::int AS ticket_price
          FROM holds h
          JOIN events e ON e.id = h.event_id
          WHERE h.user_id = $1
@@ -225,7 +225,7 @@ router.get('/my', authenticateToken, async (req, res) => {
       );
 
       const bookingsRes = await client.query(
-        `SELECT b.*, e.name AS event_name, e.venue AS event_venue, e.event_date, e.category, COALESCE(e.ticket_price, 0)::int AS ticket_price
+        `SELECT b.*, e.name AS event_name, e.venue AS event_venue, e.event_date, e.category, COALESCE(e.image_url, '') AS event_image_url, COALESCE(e.ticket_price, 0)::int AS ticket_price
          FROM bookings b
          JOIN events e ON e.id = b.event_id
          WHERE b.user_id = $1
