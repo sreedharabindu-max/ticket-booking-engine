@@ -1,21 +1,85 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Lock, Search, ShieldCheck, Sparkles, Ticket, Zap } from './Icons';
-import { isBenchmarkEvent } from '../utils/eventMetadata';
+import { ArrowRight, Calendar, Lock, MapPin, Search, ShieldCheck, Sparkles, Terminal, Ticket, Zap } from './Icons';
+import { inferEventCategory, inferEventCity, isBenchmarkEvent } from '../utils/eventMetadata';
+import { formatLocalDateTime } from '../utils/dateFormat';
+import EventCoverImg from './EventCoverImg';
 
 const CITIES = ['Hyderabad', 'Bengaluru', 'Mumbai', 'Delhi'];
+
+const CITY_VIBES = [
+  { city: 'Hyderabad', tagline: 'Symphony, AI Conf & Arts', accent: '#10b981' },
+  { city: 'Bengaluru', tagline: 'Electronic, Stand-Up & Live Tech', accent: '#06b6d4' },
+  { city: 'Mumbai', tagline: 'Harbor Jazz & FinTech Summits', accent: '#f59e0b' },
+  { city: 'Delhi', tagline: 'Championship T20 & Sculpture Expos', accent: '#34d399' },
+];
+
+const CATEGORY_VIBES = [
+  { cat: 'Music', subtitle: 'Concerts, Jazz & Electronic', badge: 'badge-emerald' },
+  { cat: 'Technology', subtitle: 'AI Summits & Systems Confs', badge: 'badge-cyan' },
+  { cat: 'Sports', subtitle: 'Night Stadium Matches & Cups', badge: 'badge-amber' },
+  { cat: 'Comedy', subtitle: 'Stand-Up Galas & Club Nights', badge: 'badge-cyan' },
+  { cat: 'Arts & Design', subtitle: 'Modern Expos & Galleries', badge: 'badge-emerald' },
+];
+
+const G_SPECS = [
+  {
+    key: 'G1',
+    short: 'G1 • Row-Level Locking',
+    title: 'Atomic Conditional Deduction (Zero Overselling)',
+    guarantee: 'Concurrent buyers racing for the last seat serialize directly inside PostgreSQL.',
+    sql: 'UPDATE events SET available_seats = available_seats - $1 WHERE id = $2 AND available_seats >= $1 RETURNING *',
+    statuses: ['201 Created (Winner)', '409 Conflict (Exhausted)'],
+  },
+  {
+    key: 'G2',
+    short: 'G2 • 120s Atomic Holds',
+    title: 'Auto-Expiring Locks & One-Time +60s Extension',
+    guarantee: 'Abandoned holds release back automatically via 5s background sweeper + lazy transaction expiry.',
+    sql: "SELECT id, event_id, seats_count FROM holds WHERE status = 'ACTIVE' AND expires_at <= NOW() FOR UPDATE SKIP LOCKED",
+    statuses: ['200 OK (+60s once)', '410 Gone (Expired)', '409 Conflict (Already Extended)'],
+  },
+  {
+    key: 'G3',
+    short: 'G3 • Idempotent Checkout',
+    title: 'Double-Pay Protection via Unique Idempotency Key',
+    guarantee: 'Retrying checkout with the same UUID key returns the identical booking record without duplicate charges.',
+    sql: 'INSERT INTO bookings (... idempotency_key ...) VALUES (...) -- UNIQUE(idempotency_key) + 23505 recovery',
+    statuses: ['201 Created (First)', '200 OK (Identical Replay)'],
+  },
+  {
+    key: 'G4',
+    short: 'G4 • Ownership & Transfer',
+    title: 'Server-Side JWT Authorization & Atomic Ticket Transfers',
+    guarantee: 'Holds, cancellations, and ticket transfers verify row.user_id === req.user.id under FOR UPDATE locks.',
+    sql: 'SELECT * FROM bookings WHERE id = $1 FOR UPDATE -- rejects non-owners with 403 Forbidden',
+    statuses: ['200 OK (Owner Verified)', '403 Forbidden (Unauthorized)'],
+  },
+  {
+    key: 'G5',
+    short: 'G5 • Inventory Reconciliation',
+    title: 'Exact Real-Time Ledger Snapshot Across All Transitions',
+    guarantee: 'Every transaction preserves total_capacity === available_seats + active_holds + confirmed_bookings.',
+    sql: 'CHECK (available_seats >= 0 AND available_seats <= total_capacity)',
+    statuses: ['200 OK (Reconciled ✓)', '100% Audit Match'],
+  },
+];
 
 export default function LandingPage({
   events,
   onSearchEvents,
   onSelectCity,
+  onSelectCategory,
+  onOpenEvent,
   onQuickLock,
   onNavigateAuth,
   onNavigateLiveEvents,
+  onOpenTester,
   holdingBusy,
 }) {
   const [query, setQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState('Hyderabad');
   const [previewSection, setPreviewSection] = useState('Sec A1 • Row 4');
+  const [activeG, setActiveG] = useState('G1');
 
   const topEvent = useMemo(() => {
     return (
@@ -33,6 +97,28 @@ export default function LandingPage({
       }
     );
   }, [events]);
+
+  const trendingEvents = useMemo(() => {
+    const real = events.filter((e) => !isBenchmarkEvent(e));
+    return real.slice(0, 4);
+  }, [events]);
+
+  const telemetry = useMemo(() => {
+    const totalEvents = events.length;
+    const availableSeats = events.reduce((s, e) => s + Math.max(0, Number(e.available_seats || 0)), 0);
+    const reconciledCount = events.filter(
+      (e) =>
+        Number(e.total_capacity || 0) ===
+        Number(e.available_seats || 0) + Number(e.active_holds || 0) + Number(e.confirmed_bookings || 0)
+    ).length;
+    const reconciledPct = totalEvents > 0 ? Math.round((reconciledCount / totalEvents) * 100) : 100;
+    return { totalEvents, availableSeats, reconciledPct };
+  }, [events]);
+
+  const activeSpec = useMemo(
+    () => G_SPECS.find((item) => item.key === activeG) || G_SPECS[0],
+    [activeG]
+  );
 
   function handleSearchSubmit(e) {
     e.preventDefault();
@@ -347,6 +433,259 @@ export default function LandingPage({
               </p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* 1. Trending Live Events Near You */}
+      <section style={{ marginTop: 44 }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
+          <div>
+            <span className="badge-pill badge-emerald" style={{ marginBottom: 6 }}>
+              <Sparkles size={12} /> LIVE TICKETED SHOWCASE
+            </span>
+            <h2 className="display-font" style={{ margin: 0, fontSize: '1.65rem' }}>
+              Trending Live Events Near You
+            </h2>
+          </div>
+          <button type="button" className="btn btn-glass btn-sm" onClick={onNavigateLiveEvents}>
+            View All Live Events <ArrowRight size={14} />
+          </button>
+        </div>
+
+        <div className="trending-grid">
+          {trendingEvents.map((ev) => {
+            const cat = inferEventCategory(ev);
+            const price = Number(ev.ticket_price || 0);
+            const avail = Number(ev.available_seats || 0);
+            return (
+              <article key={ev.id} className="ev-card">
+                <div className="ev-banner" style={{ height: 158 }}>
+                  <EventCoverImg event={ev} className="ev-banner-img" />
+                  <div className="ev-banner-fade" />
+                  <div className="ev-banner-content">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <span className="badge-pill badge-cyan">{cat}</span>
+                      <span className="badge-pill badge-amber">
+                        {price > 0 ? `₹${price.toLocaleString('en-IN')}` : 'Free'}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: '#f1f5f9' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Calendar size={12} color="#22d3ee" />
+                        {formatLocalDateTime(ev.event_date)}
+                      </span>
+                      <span className="mono" style={{ color: '#34d399', fontWeight: 700 }}>
+                        {avail} open
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
+                  <div>
+                    <h3 className="display-font" style={{ margin: '0 0 4px', fontSize: '1.08rem' }}>
+                      {ev.name}
+                    </h3>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <MapPin size={12} color="var(--emerald-bright)" />
+                      {ev.venue || 'Main Auditorium'}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-aurora btn-sm"
+                    style={{ marginTop: 'auto', width: '100%' }}
+                    onClick={() => (onOpenEvent ? onOpenEvent(ev) : onQuickLock(ev, 1))}
+                  >
+                    Reserve Seats <ArrowRight size={14} />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. Live Platform Reliability Bar & Interactive G1-G5 Guarantee Explorer */}
+      <section style={{ marginTop: 46 }}>
+        <div
+          className="kpi-bar"
+          style={{ marginBottom: 18 }}
+        >
+          <div className="kpi-tile">
+            <div className="k-label">Total Active Events</div>
+            <div className="k-val">{telemetry.totalEvents}</div>
+          </div>
+          <div className="kpi-tile">
+            <div className="k-label">Real-Time Available Seats</div>
+            <div className="k-val" style={{ color: 'var(--emerald-bright)' }}>
+              {telemetry.availableSeats.toLocaleString('en-IN')}
+            </div>
+          </div>
+          <div className="kpi-tile">
+            <div className="k-label">Oversold Transactions</div>
+            <div className="k-val" style={{ color: 'var(--cyan-bright)' }}>0</div>
+          </div>
+          <div className="kpi-tile">
+            <div className="k-label">G5 Ledger Reconciled</div>
+            <div className="k-val" style={{ color: 'var(--emerald-bright)' }}>
+              {telemetry.reconciledPct}%
+            </div>
+          </div>
+        </div>
+
+        <div className="glass-panel" style={{ padding: 24 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+            <div>
+              <span className="badge-pill badge-cyan" style={{ marginBottom: 6 }}>
+                <ShieldCheck size={13} /> INTERACTIVE GUARANTEE INSPECTOR
+              </span>
+              <h2 className="display-font" style={{ margin: 0, fontSize: '1.55rem' }}>
+                Explore All 5 Concurrency Guarantees (G1–G5)
+              </h2>
+            </div>
+            {onOpenTester && (
+              <button type="button" className="btn btn-aurora btn-sm" onClick={onOpenTester}>
+                <Zap size={14} /> Run Live Test in Tester <ArrowRight size={14} />
+              </button>
+            )}
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: 18,
+              alignItems: 'start',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {G_SPECS.map((spec) => (
+                <button
+                  key={spec.key}
+                  type="button"
+                  className={`g-tab-btn ${activeG === spec.key ? 'active' : ''}`}
+                  onClick={() => setActiveG(spec.key)}
+                >
+                  {spec.short}
+                </button>
+              ))}
+            </div>
+
+            <div
+              style={{
+                padding: 20,
+                borderRadius: 16,
+                background: 'var(--bg-inset)',
+                border: '1px solid var(--border-glow)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span className="badge-pill badge-emerald mono">{activeSpec.key} VERIFIED</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {activeSpec.statuses.map((st) => (
+                    <span key={st} className="badge-pill badge-cyan mono" style={{ fontSize: '0.68rem' }}>
+                      {st}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <h3 className="display-font" style={{ margin: 0, fontSize: '1.2rem' }}>
+                {activeSpec.title}
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)', lineHeight: 1.55 }}>
+                {activeSpec.guarantee}
+              </p>
+
+              <div
+                className="mono"
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: '#060911',
+                  border: '1px solid rgba(6, 182, 212, 0.28)',
+                  color: '#34d399',
+                  fontSize: '0.74rem',
+                  lineHeight: 1.5,
+                  wordBreak: 'break-word',
+                }}
+              >
+                <Terminal size={12} style={{ verticalAlign: '-2px', marginRight: 6, color: '#22d3ee' }} />
+                {activeSpec.sql}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Explore by City & Vibe Quick-Launch Grid */}
+      <section style={{ marginTop: 46 }}>
+        <div style={{ marginBottom: 16 }}>
+          <span className="badge-pill badge-emerald" style={{ marginBottom: 6 }}>
+            <MapPin size={12} /> INSTANT DISCOVERY
+          </span>
+          <h2 className="display-font" style={{ margin: 0, fontSize: '1.65rem' }}>
+            Explore by City & Vibe
+          </h2>
+        </div>
+
+        <div className="city-vibe-grid" style={{ marginBottom: 14 }}>
+          {CITY_VIBES.map((item) => {
+            const count = events.filter((e) => inferEventCity(e) === item.city).length;
+            return (
+              <button
+                key={item.city}
+                type="button"
+                className="vibe-card"
+                onClick={() => onSelectCity(item.city)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 700, fontSize: '1.04rem', color: item.accent }}>{item.city}</span>
+                  <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    {count} live
+                  </span>
+                </div>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{item.tagline}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="city-vibe-grid">
+          {CATEGORY_VIBES.map((item) => {
+            const count = events.filter((e) => inferEventCategory(e) === item.cat).length;
+            return (
+              <button
+                key={item.cat}
+                type="button"
+                className="vibe-card"
+                onClick={() => onSelectCategory && onSelectCategory(item.cat)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className={`badge-pill ${item.badge}`}>{item.cat}</span>
+                  <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    {count}
+                  </span>
+                </div>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{item.subtitle}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>

@@ -13,6 +13,7 @@ import EventLedgerModal from './components/EventLedgerModal';
 import ConcurrencyTesterDrawer from './components/ConcurrencyTesterDrawer';
 import CountdownTimer from './components/CountdownTimer';
 import ModalErrorBoundary from './components/ModalErrorBoundary';
+import Footer from './components/Footer';
 
 const TOKEN_KEY = 'seatlock_token';
 const USER_KEY = 'seatlock_user';
@@ -39,6 +40,7 @@ export default function App() {
   const [authTab, setAuthTab] = useState('login');
   const [searchSeed, setSearchSeed] = useState('');
   const [citySeed, setCitySeed] = useState('All Cities');
+  const [categorySeed, setCategorySeed] = useState('All');
 
   const [events, setEvents] = useState([]);
   const [activeHolds, setActiveHolds] = useState([]);
@@ -419,6 +421,7 @@ export default function App() {
               className={`sl-nav-link ${view === 'events' ? 'active' : ''}`}
               onClick={() => {
                 setCitySeed('All Cities');
+                setCategorySeed('All');
                 setSearchSeed('');
                 setView('events');
               }}
@@ -535,14 +538,32 @@ export default function App() {
           onSearchEvents={(q) => {
             setSearchSeed(q);
             setCitySeed('All Cities');
+            setCategorySeed('All');
             setView('events');
           }}
           onSelectCity={(c) => {
             setCitySeed(c);
+            setCategorySeed('All');
             setSearchSeed('');
             setView('events');
           }}
-          onNavigateLiveEvents={() => setView('events')}
+          onSelectCategory={(cat) => {
+            setCategorySeed(cat);
+            setCitySeed('All Cities');
+            setSearchSeed('');
+            setView('events');
+          }}
+          onOpenEvent={(ev) => {
+            setHoldError('');
+            setSelectedEvent(ev);
+          }}
+          onOpenTester={() => setTesterOpen(true)}
+          onNavigateLiveEvents={() => {
+            setCitySeed('All Cities');
+            setCategorySeed('All');
+            setSearchSeed('');
+            setView('events');
+          }}
           onNavigateAuth={(tabMode) => {
             if (user && token) {
               setView('organizer');
@@ -571,6 +592,7 @@ export default function App() {
           bookmarks={bookmarks}
           initialQuery={searchSeed}
           initialCity={citySeed}
+          initialCategory={categorySeed}
           savedOnly={view === 'saved'}
           onToggleBookmark={toggleBookmark}
           onOpenDetails={(ev) => {
@@ -611,6 +633,18 @@ export default function App() {
           token={token}
           onCreateEvent={handleCreateEvent}
           onOpenEventLedger={(ev) => setLedgerEvent(ev)}
+        />
+      )}
+
+      {view !== 'auth' && (
+        <Footer
+          isAuthenticated={Boolean(user && token)}
+          onNavigate={(target) => {
+            setView(target);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenHowWorks={openHowWorks}
+          onOpenTester={() => setTesterOpen(true)}
         />
       )}
 

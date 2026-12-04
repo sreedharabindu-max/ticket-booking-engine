@@ -15,6 +15,7 @@ export default function EventsDashboard({
   bookmarks = [],
   initialQuery = '',
   initialCity = 'All Cities',
+  initialCategory = 'All',
   savedOnly = false,
   onToggleBookmark,
   onOpenDetails,
@@ -23,7 +24,7 @@ export default function EventsDashboard({
 }) {
   const [search, setSearch] = useState(initialQuery);
   const [city, setCity] = useState(initialCity || 'All Cities');
-  const [category, setCategory] = useState('All');
+  const [category, setCategory] = useState(initialCategory || 'All');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
 
@@ -47,6 +48,10 @@ export default function EventsDashboard({
   useEffect(() => {
     setCity(initialCity || 'All Cities');
   }, [initialCity]);
+
+  useEffect(() => {
+    setCategory(initialCategory || 'All');
+  }, [initialCategory]);
 
   const totalOpenSeats = useMemo(
     () => events.reduce((acc, ev) => acc + Number(ev.available_seats || 0), 0),
